@@ -2892,7 +2892,7 @@
     },
     "node:Schedule Trigger - Bi-weekly full MAP sync": {
       "recurrenceRules": [
-        47
+        49
       ],
       "recurrenceRuleSignatures": [
         "weeks:2"
