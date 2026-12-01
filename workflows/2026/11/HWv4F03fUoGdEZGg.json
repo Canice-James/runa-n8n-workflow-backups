@@ -1,0 +1,83 @@
+{
+  "active": false,
+  "activeVersion": null,
+  "activeVersionId": null,
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Run SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "createdAt": "2026-11-30T21:14:11.638Z",
+  "id": "HWv4F03fUoGdEZGg",
+  "isArchived": true,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "name": "TEMP Mail2 Guardians migration",
+  "nodeGroups": [],
+  "nodes": [
+    {
+      "id": "28071850-476d-4c6d-89b7-c7e500cf09ed",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f4641114-48f0-45d5-ba59-0215dd98d82b",
+      "name": "Run SQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "BEGIN;\nCREATE TABLE IF NOT EXISTS mail2_brand_config (\n  brand_code text PRIMARY KEY,\n  display_name text NOT NULL,\n  strongview_department_id int NOT NULL,\n  mail2_class_ids int[] NOT NULL,\n  mail2_ip text NOT NULL,\n  active boolean NOT NULL DEFAULT true,\n  updated_at timestamptz NOT NULL DEFAULT now()\n);\nINSERT INTO mail2_brand_config (brand_code, display_name, strongview_department_id, mail2_class_ids, mail2_ip) VALUES\n ('BVD','Bovada',202,'{600}','208.78.19.121'),\n ('IGN','Ignition',1000,'{900}','208.78.19.109'),\n ('IGP','Ignition Poker',2200,'{8309}','208.78.19.137'),\n ('CFC','Cafe Casino',1600,'{2300}','208.78.19.113'),\n ('SLLV','Slots.lv',500,'{1400}','208.78.19.107'),\n ('BVX','BVX',3400,'{8100}','208.78.19.135'),\n ('OZN','Ozoon',1100,'{8306}','208.78.19.243'),\n ('JFT','Joe Fortune',2600,'{7900}','208.78.19.146')\nON CONFLICT (brand_code) DO NOTHING;\nCREATE TABLE IF NOT EXISTS mail2_launch (\n  brand_code text NOT NULL,\n  mailing_id bigint NOT NULL,\n  day date NOT NULL,\n  sent bigint NOT NULL DEFAULT 0,\n  delivered bigint NOT NULL DEFAULT 0,\n  updated_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (brand_code, mailing_id, day)\n);\nCREATE TABLE IF NOT EXISTS mail2_daily (\n  brand_code text NOT NULL,\n  day date NOT NULL,\n  launches int NOT NULL DEFAULT 0,\n  sent bigint NOT NULL DEFAULT 0,\n  delivered bigint NOT NULL DEFAULT 0,\n  largest_launch bigint NOT NULL DEFAULT 0,\n  delivered_pct numeric(6,3),\n  sender_score numeric,\n  complaint_rate numeric,\n  trap_hits int,\n  is_clean boolean,\n  flags jsonb NOT NULL DEFAULT '[]'::jsonb,\n  updated_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (brand_code, day)\n);\nCREATE TABLE IF NOT EXISTS mail2_snapshot (\n  id serial PRIMARY KEY,\n  brand_code text NOT NULL,\n  as_of date NOT NULL,\n  score int,\n  grade text,\n  label text,\n  verdict text,\n  blurb text,\n  metrics jsonb NOT NULL DEFAULT '{}'::jsonb,\n  pillars jsonb NOT NULL DEFAULT '{}'::jsonb,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  UNIQUE (brand_code, as_of)\n);\nCREATE TABLE IF NOT EXISTS mail2_snapshot_item (\n  snapshot_id int NOT NULL REFERENCES mail2_snapshot(id) ON DELETE CASCADE,\n  kind text NOT NULL,\n  seq int NOT NULL,\n  payload jsonb NOT NULL,\n  PRIMARY KEY (snapshot_id, kind, seq)\n);\nCREATE INDEX IF NOT EXISTS mail2_daily_day_idx ON mail2_daily(day);\nCREATE INDEX IF NOT EXISTS mail2_snapshot_latest_idx ON mail2_snapshot(brand_code, as_of DESC);\nCOMMIT;\nSELECT table_name FROM information_schema.tables WHERE table_name LIKE 'mail2_%' ORDER BY 1;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "1eZL0LK34Dt3rgRN",
+          "name": "Postgres account - admin"
+        }
+      }
+    }
+  ],
+  "pinData": null,
+  "repo_name": "runa-n8n-workflow-backups",
+  "repo_owner": "Canice-James",
+  "repo_path": "workflows/",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "shared": [
+    {
+      "updatedAt": "2026-11-30T21:14:11.638Z",
+      "createdAt": "2026-11-30T21:14:11.638Z",
+      "role": "workflow:owner",
+      "workflowId": "HWv4F03fUoGdEZGg",
+      "projectId": "SkRIbEuclHCvj5yP"
+    }
+  ],
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-11-30T21:14:43.963Z",
+  "versionId": "62fa2d2f-f6ab-4c17-8601-825bc3b95354"
+}
