@@ -1,9 +1,9 @@
 {
   "active": true,
   "activeVersion": {
-    "updatedAt": "2026-10-14T22:48:33.012Z",
-    "createdAt": "2026-10-14T22:47:59.720Z",
-    "versionId": "718fe830-9c92-41f0-ae00-ac9084cb44c8",
+    "updatedAt": "2026-11-30T20:27:59.465Z",
+    "createdAt": "2026-11-30T20:24:59.429Z",
+    "versionId": "293ad3b4-ee62-47d5-ab57-04506c9074de",
     "workflowId": "aS74YnQSjONeGES8",
     "nodes": [
       {
@@ -290,85 +290,107 @@
             "values": [
               {
                 "conditions": {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "id": "7d676332-9744-40f8-aa7e-5d72c1658444",
+                      "leftValue": "={{ $json.results.sender_score.trend[89].value <= $json.results.sender_score.trend[88].value - 8 \n&&\n$json.results.sender_score.trend[89].value !== null \n&&\n$json.results.sender_score.trend[88].value !== null \n}}",
+                      "operator": {
+                        "operation": "true",
+                        "singleValue": true,
+                        "type": "boolean"
+                      },
+                      "rightValue": "={{ $json.results.sender_score.trend[88].value - 8}}"
+                    }
+                  ],
                   "options": {
                     "caseSensitive": true,
                     "leftValue": "",
                     "typeValidation": "strict",
                     "version": 2
-                  },
-                  "conditions": [
-                    {
-                      "leftValue": "={{ $json.results.sender_score.trend[89].value <= $json.results.sender_score.trend[88].value - 8 \n&&\n$json.results.sender_score.trend[89].value !== null \n&&\n$json.results.sender_score.trend[88].value !== null \n}}",
-                      "rightValue": "={{ $json.results.sender_score.trend[88].value - 8}}",
-                      "operator": {
-                        "type": "boolean",
-                        "operation": "true",
-                        "singleValue": true
-                      },
-                      "id": "7d676332-9744-40f8-aa7e-5d72c1658444"
-                    }
-                  ],
-                  "combinator": "and"
+                  }
                 },
-                "renameOutput": true,
-                "outputKey": "red"
+                "outputKey": "red",
+                "renameOutput": true
               },
               {
                 "conditions": {
-                  "options": {
-                    "caseSensitive": true,
-                    "leftValue": "",
-                    "typeValidation": "strict",
-                    "version": 2
-                  },
+                  "combinator": "and",
                   "conditions": [
                     {
                       "id": "1fd5cce0-33c5-4d32-89fa-6128d87334a2",
                       "leftValue": "={{\n  $json.results.sender_score.trend[89].value > $json.results.sender_score.trend[88].value - 8\n  &&\n  $json.results.sender_score.trend[89].value <= $json.results.sender_score.trend[88].value - 4\n  &&\n$json.results.sender_score.trend[89].value !== null \n  &&\n$json.results.sender_score.trend[88].value !== null \n}}",
-                      "rightValue": "=",
                       "operator": {
-                        "type": "boolean",
                         "operation": "true",
-                        "singleValue": true
-                      }
+                        "singleValue": true,
+                        "type": "boolean"
+                      },
+                      "rightValue": "="
                     }
                   ],
-                  "combinator": "and"
-                },
-                "renameOutput": true,
-                "outputKey": "orange"
-              },
-              {
-                "conditions": {
                   "options": {
                     "caseSensitive": true,
                     "leftValue": "",
                     "typeValidation": "strict",
                     "version": 2
-                  },
+                  }
+                },
+                "outputKey": "orange",
+                "renameOutput": true
+              },
+              {
+                "conditions": {
+                  "combinator": "and",
                   "conditions": [
                     {
                       "id": "088aecbf-e0b9-4e2a-9f9e-a28c5800a4b2",
                       "leftValue": "={{ $json.results.sender_score.trend[89].value > $json.results.sender_score.trend[88].value - 4 \n&&\n$json.results.sender_score.trend[89].value !== null \n&&\n$json.results.sender_score.trend[88].value !== null \n}}",
-                      "rightValue": "",
                       "operator": {
-                        "type": "boolean",
                         "operation": "true",
-                        "singleValue": true
-                      }
+                        "singleValue": true,
+                        "type": "boolean"
+                      },
+                      "rightValue": ""
                     }
                   ],
-                  "combinator": "and"
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  }
                 },
-                "renameOutput": true,
-                "outputKey": "green"
+                "outputKey": "green",
+                "renameOutput": true
+              },
+              {
+                "conditions": {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "id": "5b2f0c1e-6a4e-4c9a-9b1e-0b1e00000001",
+                      "leftValue": "={{ (() => { const t = $json.results?.sender_score?.trend ?? []; const has = v => v !== null && v !== undefined; const missing = !has(t.at(-1)?.value); const newlyMissing = missing && t.length >= 2 && has(t.at(-2)?.value); return missing && (newlyMissing || $now.weekday === 1); })() }}",
+                      "operator": {
+                        "operation": "true",
+                        "singleValue": true,
+                        "type": "boolean"
+                      },
+                      "rightValue": ""
+                    }
+                  ],
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "loose",
+                    "version": 2
+                  }
+                },
+                "outputKey": "blue",
+                "renameOutput": true
               }
             ]
           },
-          "options": {
-            "fallbackOutput": "extra",
-            "renameFallbackOutput": "blue"
-          }
+          "options": {}
         },
         "type": "n8n-nodes-base.switch",
         "typeVersion": 3.2,
@@ -385,12 +407,12 @@
           "message": "=",
           "attachments": [
             {
-              "thumb_url": "https://www.freeiconspng.com/uploads/email-icon--clipart-best-22.png",
-              "text": "=The sender score was not populated today.",
-              "footer": "=@{{ $('Get brand info').item.json['Supervisor Mattermost'] }} notifies @slastra of the new IP",
-              "title": "={{ $('Get brand info').item.json.Name }} {{ \n  $if(\n    $('Get Sender Scores from Everest1').isExecuted,\n    'Mail2',\n    'Mail1'\n  )\n}} Sender Score not Populated",
               "color": "#001EFF",
-              "pretext": "@slastra"
+              "footer": "=@{{ $('Get brand info').item.json['Supervisor Mattermost'] }} notifies @slastra of the new IP",
+              "pretext": "@slastra",
+              "text": "={{ (() => { const t = $json.results?.sender_score?.trend ?? []; const has = v => v !== null && v !== undefined; return t.length >= 2 && has(t.at(-2)?.value) ? 'The sender score was not populated today.' : 'Weekly reminder: this IP still has no sender score. Everest has no recent data for it, which usually means its volume is too low to be scored.'; })() }}",
+              "thumb_url": "https://www.freeiconspng.com/uploads/email-icon--clipart-best-22.png",
+              "title": "={{ $('Get brand info').item.json.Name }} {{ $json.results?.ip ? ($json.results.ip === String($('Get brand info').item.json['Mail1 IP Address'] ?? '').trim() ? 'Mail1' : 'Mail2') : $if($('Get Sender Scores from Everest1').isExecuted, 'Mail2', 'Mail1') }} Sender Score not Populated"
             }
           ],
           "otherOptions": {}
@@ -2795,12 +2817,12 @@
       }
     },
     "nodeGroups": [],
-    "authors": "Canice James",
-    "name": "Everest Corrected | Sender Score Redeploy",
-    "description": "",
-    "autosaved": true
+    "authors": "Canice James (via MCP)",
+    "name": "Not-populated alert: first day + Monday reminder",
+    "description": "Multiple IF: replaced the catch-all fallback with a 'blue' rule. 'Sender Score not Populated' now posts on the first day an IP's score goes missing, then only on Mondays while it stays missing (incl. IPs Everest returns 404 for). Blue alert title picks Mail1/Mail2 from the IP instead of whether the Mail2 request ran.",
+    "autosaved": false
   },
-  "activeVersionId": "718fe830-9c92-41f0-ae00-ac9084cb44c8",
+  "activeVersionId": "293ad3b4-ee62-47d5-ab57-04506c9074de",
   "connections": {
     "Get Sender Scores from Everest": {
       "main": [
@@ -3426,7 +3448,9 @@
   "id": "aS74YnQSjONeGES8",
   "isArchived": false,
   "meta": {
-    "templateCredsSetupCompleted": true
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
   },
   "name": "Guardians Alerts",
   "nodeGroups": [],
@@ -3715,85 +3739,107 @@
           "values": [
             {
               "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "7d676332-9744-40f8-aa7e-5d72c1658444",
+                    "leftValue": "={{ $json.results.sender_score.trend[89].value <= $json.results.sender_score.trend[88].value - 8 \n&&\n$json.results.sender_score.trend[89].value !== null \n&&\n$json.results.sender_score.trend[88].value !== null \n}}",
+                    "operator": {
+                      "operation": "true",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": "={{ $json.results.sender_score.trend[88].value - 8}}"
+                  }
+                ],
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
                   "typeValidation": "strict",
                   "version": 2
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.results.sender_score.trend[89].value <= $json.results.sender_score.trend[88].value - 8 \n&&\n$json.results.sender_score.trend[89].value !== null \n&&\n$json.results.sender_score.trend[88].value !== null \n}}",
-                    "rightValue": "={{ $json.results.sender_score.trend[88].value - 8}}",
-                    "operator": {
-                      "type": "boolean",
-                      "operation": "true",
-                      "singleValue": true
-                    },
-                    "id": "7d676332-9744-40f8-aa7e-5d72c1658444"
-                  }
-                ],
-                "combinator": "and"
+                }
               },
-              "renameOutput": true,
-              "outputKey": "red"
+              "outputKey": "red",
+              "renameOutput": true
             },
             {
               "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
+                "combinator": "and",
                 "conditions": [
                   {
                     "id": "1fd5cce0-33c5-4d32-89fa-6128d87334a2",
                     "leftValue": "={{\n  $json.results.sender_score.trend[89].value > $json.results.sender_score.trend[88].value - 8\n  &&\n  $json.results.sender_score.trend[89].value <= $json.results.sender_score.trend[88].value - 4\n  &&\n$json.results.sender_score.trend[89].value !== null \n  &&\n$json.results.sender_score.trend[88].value !== null \n}}",
-                    "rightValue": "=",
                     "operator": {
-                      "type": "boolean",
                       "operation": "true",
-                      "singleValue": true
-                    }
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": "="
                   }
                 ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "orange"
-            },
-            {
-              "conditions": {
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
                   "typeValidation": "strict",
                   "version": 2
-                },
+                }
+              },
+              "outputKey": "orange",
+              "renameOutput": true
+            },
+            {
+              "conditions": {
+                "combinator": "and",
                 "conditions": [
                   {
                     "id": "088aecbf-e0b9-4e2a-9f9e-a28c5800a4b2",
                     "leftValue": "={{ $json.results.sender_score.trend[89].value > $json.results.sender_score.trend[88].value - 4 \n&&\n$json.results.sender_score.trend[89].value !== null \n&&\n$json.results.sender_score.trend[88].value !== null \n}}",
-                    "rightValue": "",
                     "operator": {
-                      "type": "boolean",
                       "operation": "true",
-                      "singleValue": true
-                    }
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": ""
                   }
                 ],
-                "combinator": "and"
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
               },
-              "renameOutput": true,
-              "outputKey": "green"
+              "outputKey": "green",
+              "renameOutput": true
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "5b2f0c1e-6a4e-4c9a-9b1e-0b1e00000001",
+                    "leftValue": "={{ (() => { const t = $json.results?.sender_score?.trend ?? []; const has = v => v !== null && v !== undefined; const missing = !has(t.at(-1)?.value); const newlyMissing = missing && t.length >= 2 && has(t.at(-2)?.value); return missing && (newlyMissing || $now.weekday === 1); })() }}",
+                    "operator": {
+                      "operation": "true",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": ""
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                }
+              },
+              "outputKey": "blue",
+              "renameOutput": true
             }
           ]
         },
-        "options": {
-          "fallbackOutput": "extra",
-          "renameFallbackOutput": "blue"
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -3810,12 +3856,12 @@
         "message": "=",
         "attachments": [
           {
-            "thumb_url": "https://www.freeiconspng.com/uploads/email-icon--clipart-best-22.png",
-            "text": "=The sender score was not populated today.",
-            "footer": "=@{{ $('Get brand info').item.json['Supervisor Mattermost'] }} notifies @slastra of the new IP",
-            "title": "={{ $('Get brand info').item.json.Name }} {{ \n  $if(\n    $('Get Sender Scores from Everest1').isExecuted,\n    'Mail2',\n    'Mail1'\n  )\n}} Sender Score not Populated",
             "color": "#001EFF",
-            "pretext": "@slastra"
+            "footer": "=@{{ $('Get brand info').item.json['Supervisor Mattermost'] }} notifies @slastra of the new IP",
+            "pretext": "@slastra",
+            "text": "={{ (() => { const t = $json.results?.sender_score?.trend ?? []; const has = v => v !== null && v !== undefined; return t.length >= 2 && has(t.at(-2)?.value) ? 'The sender score was not populated today.' : 'Weekly reminder: this IP still has no sender score. Everest has no recent data for it, which usually means its volume is too low to be scored.'; })() }}",
+            "thumb_url": "https://www.freeiconspng.com/uploads/email-icon--clipart-best-22.png",
+            "title": "={{ $('Get brand info').item.json.Name }} {{ $json.results?.ip ? ($json.results.ip === String($('Get brand info').item.json['Mail1 IP Address'] ?? '').trim() ? 'Mail1' : 'Mail2') : $if($('Get Sender Scores from Everest1').isExecuted, 'Mail2', 'Mail1') }} Sender Score not Populated"
           }
         ],
         "otherOptions": {}
@@ -5607,7 +5653,8 @@
     "timezone": "America/Antigua",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true,
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed"
   },
   "shared": [
     {
@@ -5715,6 +5762,6 @@
   },
   "tags": [],
   "triggerCount": 7,
-  "updatedAt": "2026-11-18T16:00:53.536Z",
-  "versionId": "e0c0b05f-ce44-42c8-8eb8-216c9f2b2bcf"
+  "updatedAt": "2026-11-30T20:24:59.424Z",
+  "versionId": "293ad3b4-ee62-47d5-ab57-04506c9074de"
 }
