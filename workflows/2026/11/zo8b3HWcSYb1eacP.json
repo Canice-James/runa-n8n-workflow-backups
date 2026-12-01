@@ -1,0 +1,857 @@
+{
+  "active": true,
+  "activeVersion": {
+    "updatedAt": "2026-11-30T21:30:44.027Z",
+    "createdAt": "2026-11-30T21:30:44.027Z",
+    "versionId": "01540862-96a3-4812-830b-cd90664881c7",
+    "workflowId": "zo8b3HWcSYb1eacP",
+    "nodes": [
+      {
+        "id": "2d712984-a19c-4535-9ca5-14f96301de7d",
+        "name": "Nightly 06:00 ET",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 6 * * *"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "3424e20f-4588-4798-81d8-3357575d5eaf",
+        "name": "Get Settings",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          224,
+          96
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "http://martech-desk.corp-apps.com/api/method/mail2_settings",
+          "options": {}
+        },
+        "executeOnce": true
+      },
+      {
+        "id": "fed82c49-b953-4fa5-bf29-de9f4c6f63fc",
+        "name": "Run now",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          192
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "43c4db80-9bd0-460c-867b-289242287f6b",
+        "name": "Get Brands",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          448,
+          96
+        ],
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "SELECT brand_code, display_name, strongview_department_id, mail2_class_ids::text AS mail2_class_ids, mail2_ip FROM mail2_brand_config WHERE active ORDER BY brand_code",
+          "options": {}
+        },
+        "credentials": {
+          "postgres": {
+            "id": "1eZL0LK34Dt3rgRN",
+            "name": "Postgres account - admin"
+          }
+        },
+        "executeOnce": true
+      },
+      {
+        "id": "1d748975-46ac-447f-b2b5-930f96244e7e",
+        "name": "Build StrongView Query",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          672,
+          96
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const start = $now.minus({ days: 400 }).toFormat('yyyyLLdd');\nreturn $input.all().map(i => {\n  const b = i.json;\n  const classes = (Array.isArray(b.mail2_class_ids) ? b.mail2_class_ids : String(b.mail2_class_ids).replace(/[{}]/g, '').split(',')).map(Number).filter(n => n > 0).join(',');\n  const sql = `WITH l AS (\n  SELECT s.DATE_ATTEMPTED AS dy, m.MAILING_ID AS mid, SUM(s.MESSAGES_SENT) AS n_sent, SUM(s.MESSAGES_DELIVERED) AS n_deliv\n  FROM CAMPAIGNS_BI.SV_MAILING m\n  JOIN CAMPAIGNS_BI.SV_MAILING_STATS s ON s.MAILING_ID = m.MAILING_ID\n  WHERE m.DEPARTMENT_ID = ${Number(b.strongview_department_id)} AND m.MAILING_CLASS_ID IN (${classes}) AND s.DATE_ATTEMPTED >= ${start}\n  GROUP BY s.DATE_ATTEMPTED, m.MAILING_ID\n  HAVING SUM(s.MESSAGES_SENT) > 0\n), r AS (\n  SELECT dy, mid, n_sent, n_deliv, ROW_NUMBER() OVER (PARTITION BY dy ORDER BY n_sent DESC) AS rn FROM l\n)\nSELECT dy, COUNT(*) AS n_launch, SUM(n_sent) AS n_sent, SUM(n_deliv) AS n_deliv,\n  MAX(CASE WHEN rn = 1 THEN mid END) AS top_mid,\n  MAX(CASE WHEN rn = 1 THEN n_sent END) AS top_sent,\n  MAX(CASE WHEN rn = 1 THEN n_deliv END) AS top_deliv\nFROM r GROUP BY dy ORDER BY dy`;\n  return { json: { ...b, sql } };\n});"
+        }
+      },
+      {
+        "id": "b6e3cfe7-9386-4e01-857f-4f8cc66ff157",
+        "name": "Query Exasol",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          896,
+          96
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "http://metabase.10.161.101.24.nip.io/api/dataset",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "metabaseApi",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ database: 2, type: \"native\", native: { query: $json.sql } }) }}",
+          "options": {
+            "timeout": 120000
+          }
+        },
+        "credentials": {
+          "metabaseApi": {
+            "id": "dwSjIoOcie0zoBsn",
+            "name": "Metabase account - scaicedo"
+          }
+        },
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000
+      },
+      {
+        "id": "eecab9bf-9208-4f67-994d-7b710862b5c6",
+        "name": "Get Everest",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1120,
+          96
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "=https://api.everest.validity.com/api/2.0/reputation/senderscore/{{ $('Get Brands').item.json.mail2_ip }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "options": {}
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "KJXcbeAUYHj2iBOL",
+            "name": "Everest - API"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "5379ff9c-ebe6-4973-a196-03689ad72e43",
+        "name": "Get History",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          1344,
+          96
+        ],
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "SELECT ip_address, date::text AS date, score FROM sender_score WHERE ip_address IN (SELECT mail2_ip FROM mail2_brand_config WHERE active) AND date >= current_date - 400",
+          "options": {}
+        },
+        "credentials": {
+          "postgres": {
+            "id": "1eZL0LK34Dt3rgRN",
+            "name": "Postgres account - admin"
+          }
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "15745ab5-5b6e-4446-8534-e9c4bbcbc4d6",
+        "name": "Get Previous",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          1568,
+          96
+        ],
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "SELECT DISTINCT ON (brand_code) brand_code, grade FROM mail2_snapshot WHERE as_of < (now() AT TIME ZONE 'America/New_York')::date ORDER BY brand_code, as_of DESC",
+          "options": {}
+        },
+        "credentials": {
+          "postgres": {
+            "id": "1eZL0LK34Dt3rgRN",
+            "name": "Postgres account - admin"
+          }
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "db12435c-ada7-42a1-b54f-ca34029b1427",
+        "name": "Compute",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1792,
+          96
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "// Mail2 Bandwidth & Health - nightly compute\n// Pure function: compute(ctx) -> { daily: [...], launches: [...], snapshots: [...], items: [...], alerts: [...] }\n// ctx = { settings, brands:[{brand_code, display_name, mail2_ip}], exa:{brand_code:[rows]}, ev:{brand_code:json|null},\n//         hist:{ip:[{date,score}]}, prev:{brand_code:grade}, today:'YYYY-MM-DD' }\n\nfunction compute(ctx) {\n  const S = ctx.settings;\n  const PB = S.pillar_bands || {};\n  const DAY = 86400000;\n  const iso = d => new Date(d).toISOString().slice(0, 10);\n  const toTime = s => Date.parse(s + 'T00:00:00Z');\n  const num = v => (v === null || v === undefined || v === '' ? null : Number(v));\n  const r100 = v => Math.round(v / 100) * 100;\n  const fmtK = v => {\n    if (v == null) return '-';\n    if (v >= 1e6) return (Math.round(v / 1e5) / 10).toString().replace(/\\.0$/, '') + 'M';\n    if (v >= 1e4) return Math.round(v / 1e3) + 'K';\n    if (v >= 1e3) return (Math.round(v / 100) / 10).toString().replace(/\\.0$/, '') + 'K';\n    return String(Math.round(v));\n  };\n  const median = a => {\n    if (!a.length) return null;\n    const s = [...a].sort((x, y) => x - y), m = Math.floor(s.length / 2);\n    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;\n  };\n  const band = (v, bands) => { for (const [min, pts] of bands) if (v >= min) return pts; return bands[bands.length - 1][1]; };\n  const bandUpTo = (v, bands) => { for (const [max, pts] of bands) if (v <= max) return pts; return bands[bands.length - 1][1]; };\n\n  const minSend = S.clean_min_send || 1000;\n  const out = { daily: [], launches: [], snapshots: [], items: [], alerts: [] };\n\n  for (const b of ctx.brands) {\n    const code = b.brand_code;\n    const rows = (ctx.exa[code] || []).map(r => {\n      const dy = String(Math.round(num(r[0])));\n      return {\n        day: dy.slice(0, 4) + '-' + dy.slice(4, 6) + '-' + dy.slice(6, 8),\n        launches: num(r[1]) || 0, sent: num(r[2]) || 0, deliv: num(r[3]) || 0,\n        top_mid: num(r[4]), top_sent: num(r[5]) || 0, top_deliv: num(r[6]) || 0\n      };\n    }).sort((a, c) => (a.day < c.day ? -1 : 1));\n    const ev = ctx.ev[code] && ctx.ev[code].results ? ctx.ev[code].results : null;\n\n    // Sender Score per day: Guardians history, overridden by Everest trend\n    const score = {};\n    for (const h of (ctx.hist[b.mail2_ip] || [])) score[String(h.date).slice(0, 10)] = num(h.score);\n    if (ev && ev.sender_score && ev.sender_score.trend) for (const t of ev.sender_score.trend) score[t.day] = num(t.value);\n    const scoreDays = Object.keys(score).sort();\n    const hasScore = scoreDays.length > 0 && scoreDays.some(d => score[d] > 0);\n    const scoreOn = d => { // latest known score on or before d (within 7 days)\n      for (let i = 0; i < 8; i++) { const k = iso(toTime(d) - i * DAY); if (score[k] != null && score[k] > 0) return score[k]; }\n      return null;\n    };\n    const complaint = {};\n    if (ev && ev.complaint_rate && ev.complaint_rate.trend) for (const t of ev.complaint_rate.trend) complaint[t.day] = num(t.value) * 100;\n    const complaintOn = d => { for (let i = 0; i < 8; i++) { const k = iso(toTime(d) - i * DAY); if (complaint[k] != null) return complaint[k]; } return null; };\n\n    const endDay = rows.length ? rows[rows.length - 1].day : ctx.today;\n    const endT = toTime(endDay);\n    const inLast = (r, days) => toTime(r.day) > endT - days * DAY;\n    const pct = (d, s) => (s > 0 ? (d / s) * 100 : null);\n\n    const big12 = rows.filter(r => inLast(r, 365) && r.sent >= minSend);\n    const med12 = median(big12.map(r => pct(r.deliv, r.sent))) ?? 99;\n\n    const deliveryOk = p => p != null && (p >= S.clean_min_delivered_pct ||\n      (med12 < S.clean_min_delivered_pct && p >= med12 - S.clean_below_median_pts));\n    const scoreHeld = d => { // false if score falls clean_score_drop_pts and stays down clean_score_drop_days within 7 days after d\n      if (!hasScore) return true;\n      const base = scoreOn(d); if (base == null) return true;\n      let run = 0;\n      for (let i = 1; i <= 7; i++) {\n        const s = score[iso(toTime(d) + i * DAY)];\n        if (s != null && s > 0 && s <= base - S.clean_score_drop_pts) { run++; if (run >= S.clean_score_drop_days) return false; } else if (s != null) run = 0;\n      }\n      return true;\n    };\n    const complaintsOk = d => { const c = complaintOn(d); return c == null || c < S.clean_complaint_disqualify_pct; };\n\n    for (const r of rows) {\n      r.pct = pct(r.deliv, r.sent);\n      r.top_pct = pct(r.top_deliv, r.top_sent);\n      const env = scoreHeld(r.day) && complaintsOk(r.day);\n      r.clean = r.sent >= minSend ? (deliveryOk(r.pct) && env) : null;\n      r.top_clean = r.top_sent >= minSend ? (deliveryOk(r.top_pct) && env) : null;\n    }\n\n    const windowMetrics = (days, N) => {\n      const w = rows.filter(r => inLast(r, days));\n      const cleanDays = w.filter(r => r.clean).sort((a, c) => c.sent - a.sent);\n      const cleanCamp = w.filter(r => r.top_clean).sort((a, c) => c.top_sent - a.top_sent);\n      const hiDay = cleanDays[0] || null;\n      const hiCamp = cleanCamp[0] || null;\n      const brokeDay = hiDay ? w.filter(r => r.clean === false && r.sent > hiDay.sent).sort((a, c) => a.sent - c.sent)[0] : null;\n      const brokeCamp = hiCamp ? w.filter(r => r.top_clean === false && r.top_sent > hiCamp.top_sent).sort((a, c) => a.top_sent - c.top_sent)[0] : null;\n      const total = w.reduce((s, r) => s + r.sent, 0);\n      return {\n        days,\n        enough: cleanDays.length >= N,\n        range_low: cleanDays.length >= N ? Math.round(median(cleanDays.slice(0, N).map(r => r.sent))) : null,\n        range_high: hiDay ? hiDay.sent : null,\n        highest_clean_day: hiDay ? { sent: hiDay.sent, day: hiDay.day, pct: +hiDay.pct.toFixed(1) } : null,\n        largest_clean_campaign: hiCamp ? { sent: hiCamp.top_sent, day: hiCamp.day, pct: +hiCamp.top_pct.toFixed(1), mailing_id: hiCamp.top_mid } : null,\n        broke_day: brokeDay ? { sent: brokeDay.sent, day: brokeDay.day, pct: +brokeDay.pct.toFixed(1) } : null,\n        broke_campaign: brokeCamp ? { sent: brokeCamp.top_sent, day: brokeCamp.day, pct: +brokeCamp.top_pct.toFixed(1) } : null,\n        avg_daily: Math.round(total / days),\n        send_days: w.filter(r => r.sent > 0).length,\n        _cleanCamp: cleanCamp\n      };\n    };\n    const W = { m12: windowMetrics(365, 10), m3: windowMetrics(91, 5), m1: windowMetrics(30, 3) };\n\n    // proven campaign (12m) and one-off check\n    let proven = W.m12.largest_clean_campaign ? W.m12.largest_clean_campaign.sent : 0;\n    let oneOff = false;\n    const cc = W.m12._cleanCamp;\n    if (cc.length >= 2 && cc[0].top_sent > 1.5 * cc[1].top_sent) { proven = cc[1].top_sent; oneOff = true; }\n    for (const k of Object.keys(W)) delete W[k]._cleanCamp;\n\n    // rhythm share of weeks near proven\n    const last365 = rows.filter(r => inLast(r, 365));\n    const weeks = {};\n    for (const r of last365) { const wk = Math.floor((endT - toTime(r.day)) / (7 * DAY)); weeks[wk] = Math.max(weeks[wk] || 0, r.top_sent); }\n    const nearShare = proven ? Object.values(weeks).filter(v => v >= 0.5 * proven).length / 52 : 0;\n    W.m12.share_weeks_near = +nearShare.toFixed(2);\n\n    // ---------- pillars ----------\n    const last90Big = rows.filter(r => inLast(r, 90) && r.sent >= minSend);\n    const vol90 = last90Big.reduce((s, r) => s + r.sent, 0);\n    const resShare = vol90 ? last90Big.filter(r => r.pct >= 95).reduce((s, r) => s + r.sent, 0) / vol90 * 100 : null;\n    const resilience = resShare == null ? PB.resilience.bands[PB.resilience.bands.length - 1][1] : band(resShare, PB.resilience.bands);\n\n    let recent = rows.filter(r => inLast(r, 14) && r.sent > 0);\n    if (!recent.length) recent = rows.filter(r => r.sent > 0).slice(-5);\n    const recSent = recent.reduce((s, r) => s + r.sent, 0);\n    const deliveredNow = recSent ? recent.reduce((s, r) => s + r.deliv, 0) / recSent * 100 : null;\n    const deliveryNowPts = deliveredNow == null ? 0 : band(deliveredNow, PB.delivery_now.bands);\n\n    const lastBig = proven ? [...rows].reverse().find(r => r.top_sent >= 0.5 * proven) : null;\n    const daysSinceBig = lastBig ? Math.round((endT - toTime(lastBig.day)) / DAY) : 9999;\n    const sendDaysPerWeek = rows.filter(r => inLast(r, 30) && r.sent >= 100).length / 30 * 7;\n    const weekly = [];\n    for (let i = 0; i < 13; i++) weekly.push(rows.filter(r => { const a = (endT - toTime(r.day)) / DAY; return a >= i * 7 && a < (i + 1) * 7; }).reduce((s, r) => s + r.sent, 0));\n    const wMean = weekly.reduce((s, v) => s + v, 0) / 13;\n    const cv = wMean ? Math.sqrt(weekly.reduce((s, v) => s + (v - wMean) ** 2, 0) / 13) / wMean : 0;\n    let warmth = PB.warmth.max + bandUpTo(daysSinceBig, PB.warmth.last_big_send_days);\n    for (const [min, pen] of PB.warmth.send_days_per_week) if (sendDaysPerWeek >= min) { warmth += pen; break; }\n    if (cv > PB.warmth.cv_limit) warmth += PB.warmth.cv_penalty;\n    warmth = Math.max(0, warmth);\n    const warmthState = daysSinceBig >= S.cold_days ? 'Cold' : daysSinceBig >= S.flag_cooling_days ? 'Cooling' : 'Warm';\n\n    // ---------- flags ----------\n    const flags = [];\n    const curScore = ev && ev.sender_score ? num(ev.sender_score.score) : null;\n    const scored = curScore != null && curScore > 0;\n    const runBack = (pred) => { let n = 0; for (let i = 0; i < 400; i++) { const k = iso(toTime(ctx.today) - (i + 1) * DAY); const v = score[k]; if (v == null || v <= 0) { if (i > 3) break; else continue; } if (pred(v)) n++; else break; } return n; };\n    if (scored && curScore < S.flag_score_below) flags.push({ code: 'score_low', label: 'Sender Score low', figure: String(curScore), benchmark: S.flag_score_below + '+', open_days: runBack(v => v < S.flag_score_below) });\n    const max30 = Math.max(0, ...scoreDays.filter(d => toTime(d) > toTime(ctx.today) - 30 * DAY).map(d => score[d] || 0));\n    if (scored && max30 - curScore >= S.flag_score_drop) flags.push({ code: 'score_drop', label: 'Sender Score down', figure: curScore + ' (30-day high ' + max30 + ')', benchmark: 'within ' + S.flag_score_drop + ' of high', open_days: runBack(v => max30 - v >= S.flag_score_drop) });\n    const c7 = ev && ev.complaint_rate && ev.complaint_rate['7_day'] ? num(ev.complaint_rate['7_day'].value) : null;\n    const c7pct = c7 == null ? null : c7 * 100;\n    if (c7pct != null && c7pct > S.flag_complaints_pct) {\n      let n = 0; for (let i = 0; i < 120; i++) { const v = complaintOn(iso(toTime(ctx.today) - i * DAY)); if (v != null && v > S.flag_complaints_pct) n++; else break; }\n      flags.push({ code: 'complaints', label: 'Complaints high', figure: c7pct.toFixed(2) + '%', benchmark: 'under ' + S.flag_complaints_pct + '%', open_days: n });\n    }\n    const traps = ev && ev.spam_traps ? num(ev.spam_traps.count) || 0 : 0;\n    if (traps > 0) {\n      const tdays = (ev.spam_traps.trend || []).map(t => t.day).sort();\n      flags.push({ code: 'traps', label: 'Spam-trap hits', figure: String(traps), benchmark: '0', open_days: tdays.length ? Math.round((toTime(ctx.today) - toTime(tdays[0])) / DAY) : 0 });\n    }\n    if (deliveredNow != null && deliveredNow < med12 - S.flag_median_gap_pts) {\n      const lastGood = [...rows].reverse().find(r => r.sent >= minSend && r.pct >= med12 - S.flag_median_gap_pts);\n      flags.push({ code: 'delivery_gap', label: 'Delivery under normal', figure: deliveredNow.toFixed(1) + '%', benchmark: med12.toFixed(1) + '% normal', open_days: lastGood ? Math.round((endT - toTime(lastGood.day)) / DAY) : 365 });\n    }\n    if (warmthState !== 'Warm' && proven) flags.push({ code: 'cooling', label: 'Warmth ' + warmthState, figure: daysSinceBig >= 9999 ? 'no 50%+ send in 12 months' : daysSinceBig + ' days since a 50%+ send', benchmark: 'under ' + S.flag_cooling_days + ' days', open_days: Math.max(0, daysSinceBig - S.flag_cooling_days) });\n    flags.sort((a, c) => c.open_days - a.open_days);\n    const oldest = flags.length ? flags[0].open_days : 0;\n    const standing = bandUpTo(oldest, PB.standing.bands);\n\n    // ---------- score + extremes ----------\n    const total = resilience + deliveryNowPts + warmth + standing;\n    let grade = total >= S.green_min ? 'Green' : total >= S.amber_min ? 'Amber' : 'Red';\n    const extremes = [];\n    const last7 = rows.filter(r => inLast(r, 7) && r.sent > 0);\n    const l7s = last7.reduce((s, r) => s + r.sent, 0);\n    const l7pct = l7s ? last7.reduce((s, r) => s + r.deliv, 0) / l7s * 100 : null;\n    if (scored && curScore < S.red_score_below) extremes.push({ force: 'Red', reason: 'Sender Score ' + curScore + ' (under ' + S.red_score_below + ')' });\n    if (l7pct != null && l7pct < S.red_delivered_below && last7.length >= 2) extremes.push({ force: 'Red', reason: 'Delivered ' + l7pct.toFixed(1) + '% over the last 7 days (under ' + S.red_delivered_below + '%)' });\n    if (daysSinceBig >= S.red_cold_days && sendDaysPerWeek < 1 && proven) extremes.push({ force: 'Red', reason: 'Cold for ' + daysSinceBig + ' days with under 1 send day a week' });\n    if (c7pct != null && c7pct >= S.amber_complaints_pct) extremes.push({ force: 'Amber', reason: 'Complaints ' + c7pct.toFixed(2) + '% (' + S.amber_complaints_pct + '%+)' });\n    if (scored && curScore < S.amber_score_below) extremes.push({ force: 'Amber', reason: 'Sender Score ' + curScore + ' (under ' + S.amber_score_below + ')' });\n    const badSend = last7.filter(r => r.sent >= minSend && r.pct < S.amber_send_delivered_below).sort((a, c) => a.pct - c.pct)[0];\n    if (badSend) extremes.push({ force: 'Amber', reason: 'A ' + fmtK(badSend.sent) + ' send on ' + badSend.day + ' delivered ' + badSend.pct.toFixed(1) + '%' });\n    if (daysSinceBig >= S.cold_days && proven) extremes.push({ force: 'Amber', reason: 'Cold: ' + (daysSinceBig >= 9999 ? 'no' : daysSinceBig + ' days since a') + ' 50%+ send' });\n    if (extremes.some(e => e.force === 'Red')) grade = 'Red';\n    else if (extremes.some(e => e.force === 'Amber') && grade === 'Green') grade = 'Amber';\n    const label = { Green: 'Ready to grow', Amber: 'Grow slowly', Red: 'Fix before growing' }[grade];\n\n    // ---------- plan base + ladders ----------\n    let base = proven;\n    let baseNote = oneOff ? 'Using the next-largest clean campaign; the largest was a one-off.' : 'Largest clean campaign in 12 months.';\n    if (grade === 'Red' || warmthState === 'Cold') {\n      const m1 = W.m1.largest_clean_campaign || W.m3.largest_clean_campaign;\n      if (m1) { base = m1.sent; baseNote = 'Using the recent proven size because the brand is ' + (grade === 'Red' ? 'Red' : 'Cold') + '.'; }\n    }\n    const lowBase = W.m12.avg_daily < S.fast_warmup_max_daily;\n    const pace = grade === 'Green' ? S.green_step_pct : S.amber_step_pct;\n    const fast = lowBase && grade !== 'Red' && !extremes.length;\n    const launchesPerSendDay = (() => { const sd = last365.filter(r => r.sent > 0); return sd.length ? sd.reduce((s, r) => s + r.launches, 0) / sd.length : 1; })();\n    const otherDaily = (() => { const sd = rows.filter(r => inLast(r, 90) && r.top_sent >= minSend); return sd.length ? sd.reduce((t, r) => t + (r.sent - r.top_sent), 0) / sd.length : 0; })();\n    const ladder = (mult, p) => {\n      const steps = []; if (!base) return steps;\n      const target = base * mult; let s = base, i = 0;\n      while (s < target - 1 && i < 60) { s = Math.min(s * (1 + p / 100), target); steps.push({ step: i + 1, day: 1 + i * S.step_gap_days, size: r100(s), daily: r100(s + otherDaily) }); i++; }\n      return steps;\n    };\n    const plan25 = ladder(2.5, pace), plan5 = ladder(5, fast ? S.fast_warmup_step_pct : pace);\n    const weeksOf = st => st.length ? Math.round(((st[st.length - 1].day) / 7) * 2) / 2 : 0;\n    const safeToday = lowBase ? r100(base * 0.4) : base;\n\n    // ---------- actions ----------\n    const trig = new Set();\n    if (grade === 'Red') trig.add('red');\n    if (traps > 0) trig.add('trap_or_blocklist');\n    if (deliveredNow != null && deliveredNow < 95) trig.add('delivery_under_95');\n    if (oldest >= 14) trig.add('flag_open_14');\n    if (flags.some(f => f.code === 'complaints')) trig.add('complaints_flag');\n    if (flags.some(f => f.code === 'score_low' || f.code === 'score_drop')) trig.add('score_flag');\n    if (lowBase) trig.add('low_base');\n    if (warmthState !== 'Warm' || cv > PB.warmth.cv_limit || sendDaysPerWeek < 2) trig.add('warmth');\n    if (grade === 'Green') trig.add(flags.length ? 'green_with_flags' : 'green_no_flags');\n    const fill = t => t.replace(/\\{(\\w+)\\}/g, (m, k) => ({\n      one_month_proven: fmtK((W.m1.largest_clean_campaign || {}).sent || base),\n      oldest_flag_days: String(oldest), ip: b.mail2_ip, safe_today: fmtK(safeToday),\n      three_week_target: fmtK(r100(base * 1.8)), proven_campaign: fmtK(proven), step1: fmtK(plan25[0] ? plan25[0].size : base)\n    }[k] ?? m));\n    const rules = (S.action_rules || []).filter(r => trig.has(r.trigger)).sort((a, c) => c.priority - a.priority);\n    const dflt = rules.find(r => r.trigger === (grade === 'Red' ? 'red' : grade === 'Green' ? (flags.length ? 'green_with_flags' : 'green_no_flags') : '___'));\n    let picked = rules.filter(r => r !== dflt).slice(0, dflt ? 2 : 3);\n    if (dflt) picked.push(dflt);\n    const actions = picked.map(r => ({ trigger: r.trigger, text: fill(r.text) }));\n\n    // ---------- words ----------\n    const campTxt = fmtK(proven), dayTxt = fmtK(W.m12.highest_clean_day ? W.m12.highest_clean_day.sent : null);\n    const verdict = proven\n      ? b.display_name + ' Mail2 can send ' + campTxt + '-recipient campaigns and ' + dayTxt + ' a day without throttling. ' + label + '.'\n      : b.display_name + ' Mail2 has no clean send of ' + fmtK(minSend) + '+ in the last 12 months. ' + label + '.';\n    const topCall = flags[0] ? flags[0].label + ' (' + flags[0].figure + ', benchmark ' + flags[0].benchmark + ', open ' + flags[0].open_days + ' days).' : '';\n    const growth = grade === 'Red'\n      ? 'Growth is paused until ' + (extremes[0] ? extremes[0].reason.toLowerCase() : flags[0] ? flags[0].label.toLowerCase() + ' (' + flags[0].figure + ')' : 'the issue') + ' is fixed, then 2.5x takes ' + weeksOf(plan25) + ' weeks.'\n      : 'To grow campaign size 2.5x (' + fmtK(base * 2.5) + ') takes ' + plan25.length + ' sends, starting at ' + fmtK(plan25[0] ? plan25[0].size : 0) + ' and rising ~' + pace + '% each time, over ' + weeksOf(plan25) + ' weeks. 5x (' + fmtK(base * 5) + ') takes ' + plan5.length + ' sends over ' + weeksOf(plan5) + ' weeks.';\n    const blurb = b.display_name + ' Mail2 is ' + label + ' (' + total + '/100). It can handle ' + campTxt + ' campaigns without throttling, and up to ' + dayTxt + ' over a day. ' + (topCall ? topCall + ' ' : '') + growth;\n\n    // ---------- outputs ----------\n    for (const r of rows) {\n      out.daily.push({ brand_code: code, day: r.day, launches: r.launches, sent: r.sent, delivered: r.deliv, largest_launch: r.top_sent,\n        delivered_pct: r.pct == null ? null : +r.pct.toFixed(3), sender_score: scoreOn(r.day), complaint_rate: complaint[r.day] ?? null,\n        trap_hits: null, is_clean: r.clean });\n      if (r.top_mid) out.launches.push({ brand_code: code, mailing_id: r.top_mid, day: r.day, sent: r.top_sent, delivered: r.top_deliv });\n    }\n    const metrics = { data_through: endDay, windows: W, proven_campaign: proven, plan_base: base, plan_base_note: baseNote,\n      median_delivered_12m: +med12.toFixed(2), delivered_now: deliveredNow == null ? null : +deliveredNow.toFixed(2),\n      sender_score: scored ? curScore : null, score_status: scored ? 'scored' : 'No score yet (volume too low)',\n      complaints_7d_pct: c7pct == null ? null : +c7pct.toFixed(3), trap_hits_30d: traps,\n      warmth: { state: warmthState, days_since_big_send: daysSinceBig >= 9999 ? null : daysSinceBig, send_days_per_week: +sendDaysPerWeek.toFixed(1), weekly_cv: +cv.toFixed(2) },\n      low_base: lowBase, fast_warmup: fast, pace_pct: pace, launches_per_send_day: +launchesPerSendDay.toFixed(2), other_daily_on_big_days: Math.round(otherDaily),\n      safe_today: safeToday, extremes, ip: b.mail2_ip, display_name: b.display_name,\n      plan25: { target: r100(base * 2.5), steps: plan25.length, weeks: weeksOf(plan25), starts: grade === 'Red' ? 'once fixed' : 'next campaign' },\n      plan5: { target: r100(base * 5), steps: plan5.length, weeks: weeksOf(plan5), fast_warmup: fast, starts: grade === 'Red' ? 'once fixed' : 'next campaign' } };\n    const pillars = {\n      resilience: { points: resilience, max: PB.resilience.max, figure: resShare == null ? null : +resShare.toFixed(1), note: resShare == null ? 'No 1K+ sends in 90 days' : resShare.toFixed(0) + '% of volume delivered 95%+ (90 days)' },\n      delivery_now: { points: deliveryNowPts, max: PB.delivery_now.max, figure: deliveredNow == null ? null : +deliveredNow.toFixed(1), note: deliveredNow == null ? 'No recent sends' : deliveredNow.toFixed(1) + '% delivered, last 14 days' },\n      warmth: { points: warmth, max: PB.warmth.max, figure: warmthState, note: warmthState + (daysSinceBig < 9999 ? ', ' + daysSinceBig + ' days since a 50%+ send' : '') + ', ' + sendDaysPerWeek.toFixed(1) + ' send days a week' },\n      standing: { points: standing, max: PB.standing.max, figure: oldest, note: flags.length ? 'Oldest flag open ' + oldest + ' days' : 'No open flags' }\n    };\n    out.snapshots.push({ brand_code: code, as_of: ctx.today, score: total, grade, label, verdict, blurb, metrics, pillars });\n    flags.forEach((f, i) => out.items.push({ brand_code: code, kind: 'flag', seq: i + 1, payload: f }));\n    actions.forEach((a, i) => out.items.push({ brand_code: code, kind: 'action', seq: i + 1, payload: a }));\n    plan25.forEach((s, i) => out.items.push({ brand_code: code, kind: 'plan25', seq: i + 1, payload: s }));\n    plan5.forEach((s, i) => out.items.push({ brand_code: code, kind: 'plan5', seq: i + 1, payload: s }));\n    const prev = ctx.prev[code];\n    if (prev && prev !== grade) out.alerts.push({ brand_code: code, display_name: b.display_name, from: prev, to: grade, label, reason: (extremes[0] && extremes[0].reason) || (flags[0] ? flags[0].label + ' ' + flags[0].figure : 'Score ' + total + '/100'), score: total });\n  }\n  return out;\n}\n\nconst settings = $('Get Settings').first().json.message.settings;\nconst brands = $('Get Brands').all().map(i => i.json);\nconst exaItems = $('Query Exasol').all();\nconst evItems = $('Get Everest').all();\nconst exa = {}, ev = {};\nbrands.forEach((b, i) => {\n  const e = exaItems[i] && exaItems[i].json;\n  exa[b.brand_code] = e && e.data && e.data.rows ? e.data.rows : [];\n  const v = evItems[i] && evItems[i].json;\n  ev[b.brand_code] = v && v.results ? v : null;\n});\nconst hist = {};\nfor (const it of $('Get History').all()) { const h = it.json; if (!h.ip_address) continue; (hist[h.ip_address] = hist[h.ip_address] || []).push({ date: h.date, score: h.score }); }\nconst prev = {};\nfor (const it of $('Get Previous').all()) { if (it.json.brand_code) prev[it.json.brand_code] = it.json.grade; }\nconst today = $now.setZone('America/New_York').toISODate();\nconst o = compute({ settings, brands, exa, ev, hist, prev, today });\nconst missing = brands.filter(b => !exa[b.brand_code].length).map(b => b.brand_code);\nreturn [{ json: { today, daily: JSON.stringify(o.daily), launches: JSON.stringify(o.launches), snapshots: JSON.stringify(o.snapshots), items: JSON.stringify(o.items), alerts: o.alerts, summary: o.snapshots.map(s => s.brand_code + ' ' + s.score + ' ' + s.grade), missing_strongview: missing } }];\n"
+        }
+      },
+      {
+        "id": "926894d4-3d0d-42a5-aa63-fe9d87f14261",
+        "name": "Write Guardians",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          2016,
+          96
+        ],
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "INSERT INTO mail2_daily (brand_code, day, launches, sent, delivered, largest_launch, delivered_pct, sender_score, complaint_rate, trap_hits, is_clean, updated_at)\nSELECT brand_code, day, launches, sent, delivered, largest_launch, delivered_pct, sender_score, complaint_rate, trap_hits, is_clean, now()\nFROM jsonb_to_recordset($1::jsonb) AS x(brand_code text, day date, launches int, sent bigint, delivered bigint, largest_launch bigint, delivered_pct numeric, sender_score numeric, complaint_rate numeric, trap_hits int, is_clean boolean)\nON CONFLICT (brand_code, day) DO UPDATE SET launches = EXCLUDED.launches, sent = EXCLUDED.sent, delivered = EXCLUDED.delivered, largest_launch = EXCLUDED.largest_launch, delivered_pct = EXCLUDED.delivered_pct, sender_score = EXCLUDED.sender_score, complaint_rate = EXCLUDED.complaint_rate, trap_hits = EXCLUDED.trap_hits, is_clean = EXCLUDED.is_clean, updated_at = now();\nINSERT INTO mail2_launch (brand_code, mailing_id, day, sent, delivered, updated_at)\nSELECT brand_code, mailing_id, day, sent, delivered, now() FROM jsonb_to_recordset($2::jsonb) AS x(brand_code text, mailing_id bigint, day date, sent bigint, delivered bigint)\nON CONFLICT (brand_code, mailing_id, day) DO UPDATE SET sent = EXCLUDED.sent, delivered = EXCLUDED.delivered, updated_at = now();\nDELETE FROM mail2_snapshot WHERE as_of = $5::date AND brand_code IN (SELECT brand_code FROM jsonb_to_recordset($3::jsonb) AS s(brand_code text));\nINSERT INTO mail2_snapshot (brand_code, as_of, score, grade, label, verdict, blurb, metrics, pillars)\nSELECT brand_code, as_of, score, grade, label, verdict, blurb, metrics, pillars FROM jsonb_to_recordset($3::jsonb) AS s(brand_code text, as_of date, score int, grade text, label text, verdict text, blurb text, metrics jsonb, pillars jsonb);\nINSERT INTO mail2_snapshot_item (snapshot_id, kind, seq, payload)\nSELECT sn.id, i.kind, i.seq, i.payload FROM jsonb_to_recordset($4::jsonb) AS i(brand_code text, kind text, seq int, payload jsonb)\nJOIN mail2_snapshot sn ON sn.brand_code = i.brand_code AND sn.as_of = $5::date;\nSELECT brand_code, score, grade FROM mail2_snapshot WHERE as_of = $5::date ORDER BY brand_code;",
+          "options": {
+            "queryReplacement": "={{ [ $json.daily, $json.launches, $json.snapshots, $json.items, $json.today ] }}"
+          }
+        },
+        "credentials": {
+          "postgres": {
+            "id": "1eZL0LK34Dt3rgRN",
+            "name": "Postgres account - admin"
+          }
+        }
+      },
+      {
+        "id": "6d1602c5-20c1-4701-8390-122299969614",
+        "name": "Colour Changes",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2240,
+          96
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const a = $('Compute').first().json.alerts || [];\nconst color = { Green: '#2E7D32', Amber: '#F9A825', Red: '#C62828' };\nreturn a.map(x => ({ json: { ...x, color: color[x.to] || '#0F2945' } }));"
+        },
+        "executeOnce": true
+      },
+      {
+        "id": "8809b7fd-f09b-4b9b-8de1-1260d0782234",
+        "name": "Post Colour Change",
+        "type": "n8n-nodes-base.mattermost",
+        "typeVersion": 1,
+        "position": [
+          2464,
+          96
+        ],
+        "parameters": {
+          "channelId": "3coic5jpjjyo7rs88wkot9bdjo",
+          "message": "",
+          "attachments": [
+            {
+              "title": "={{ $json.display_name }} Mail2: {{ $json.from }} to {{ $json.to }} ({{ $json.label }})",
+              "text": "={{ $json.reason }}. Score {{ $json.score }}/100. [Open the Mail2 page](http://martech-desk.corp-apps.com/mail2?brand={{ $json.brand_code }})",
+              "color": "={{ $json.color }}"
+            }
+          ],
+          "otherOptions": {}
+        },
+        "credentials": {
+          "mattermostApi": {
+            "id": "1D4PtSqWCtdoPt4d",
+            "name": "CRM Bot"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Nightly 06:00 ET": {
+        "main": [
+          [
+            {
+              "node": "Get Settings",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Settings": {
+        "main": [
+          [
+            {
+              "node": "Get Brands",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Run now": {
+        "main": [
+          [
+            {
+              "node": "Get Settings",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Brands": {
+        "main": [
+          [
+            {
+              "node": "Build StrongView Query",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build StrongView Query": {
+        "main": [
+          [
+            {
+              "node": "Query Exasol",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Query Exasol": {
+        "main": [
+          [
+            {
+              "node": "Get Everest",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Everest": {
+        "main": [
+          [
+            {
+              "node": "Get History",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get History": {
+        "main": [
+          [
+            {
+              "node": "Get Previous",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Previous": {
+        "main": [
+          [
+            {
+              "node": "Compute",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Compute": {
+        "main": [
+          [
+            {
+              "node": "Write Guardians",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write Guardians": {
+        "main": [
+          [
+            {
+              "node": "Colour Changes",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Colour Changes": {
+        "main": [
+          [
+            {
+              "node": "Post Colour Change",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Canice James (via MCP)",
+    "name": "Expected day = step + usual other volume",
+    "description": "Updated nodes: Compute",
+    "autosaved": false
+  },
+  "activeVersionId": "01540862-96a3-4812-830b-cd90664881c7",
+  "connections": {
+    "Nightly 06:00 ET": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Brands",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Brands": {
+      "main": [
+        [
+          {
+            "node": "Build StrongView Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build StrongView Query": {
+      "main": [
+        [
+          {
+            "node": "Query Exasol",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Exasol": {
+      "main": [
+        [
+          {
+            "node": "Get Everest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Everest": {
+      "main": [
+        [
+          {
+            "node": "Get History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get History": {
+      "main": [
+        [
+          {
+            "node": "Get Previous",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Previous": {
+      "main": [
+        [
+          {
+            "node": "Compute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute": {
+      "main": [
+        [
+          {
+            "node": "Write Guardians",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Guardians": {
+      "main": [
+        [
+          {
+            "node": "Colour Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Colour Changes": {
+      "main": [
+        [
+          {
+            "node": "Post Colour Change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "createdAt": "2026-11-30T21:22:29.431Z",
+  "id": "zo8b3HWcSYb1eacP",
+  "isArchived": false,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "name": "Mail2 Bandwidth & Health",
+  "nodeGroups": [],
+  "nodes": [
+    {
+      "id": "2d712984-a19c-4535-9ca5-14f96301de7d",
+      "name": "Nightly 06:00 ET",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3424e20f-4588-4798-81d8-3357575d5eaf",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://martech-desk.corp-apps.com/api/method/mail2_settings",
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "fed82c49-b953-4fa5-bf29-de9f4c6f63fc",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "43c4db80-9bd0-460c-867b-289242287f6b",
+      "name": "Get Brands",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT brand_code, display_name, strongview_department_id, mail2_class_ids::text AS mail2_class_ids, mail2_ip FROM mail2_brand_config WHERE active ORDER BY brand_code",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "1eZL0LK34Dt3rgRN",
+          "name": "Postgres account - admin"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1d748975-46ac-447f-b2b5-930f96244e7e",
+      "name": "Build StrongView Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const start = $now.minus({ days: 400 }).toFormat('yyyyLLdd');\nreturn $input.all().map(i => {\n  const b = i.json;\n  const classes = (Array.isArray(b.mail2_class_ids) ? b.mail2_class_ids : String(b.mail2_class_ids).replace(/[{}]/g, '').split(',')).map(Number).filter(n => n > 0).join(',');\n  const sql = `WITH l AS (\n  SELECT s.DATE_ATTEMPTED AS dy, m.MAILING_ID AS mid, SUM(s.MESSAGES_SENT) AS n_sent, SUM(s.MESSAGES_DELIVERED) AS n_deliv\n  FROM CAMPAIGNS_BI.SV_MAILING m\n  JOIN CAMPAIGNS_BI.SV_MAILING_STATS s ON s.MAILING_ID = m.MAILING_ID\n  WHERE m.DEPARTMENT_ID = ${Number(b.strongview_department_id)} AND m.MAILING_CLASS_ID IN (${classes}) AND s.DATE_ATTEMPTED >= ${start}\n  GROUP BY s.DATE_ATTEMPTED, m.MAILING_ID\n  HAVING SUM(s.MESSAGES_SENT) > 0\n), r AS (\n  SELECT dy, mid, n_sent, n_deliv, ROW_NUMBER() OVER (PARTITION BY dy ORDER BY n_sent DESC) AS rn FROM l\n)\nSELECT dy, COUNT(*) AS n_launch, SUM(n_sent) AS n_sent, SUM(n_deliv) AS n_deliv,\n  MAX(CASE WHEN rn = 1 THEN mid END) AS top_mid,\n  MAX(CASE WHEN rn = 1 THEN n_sent END) AS top_sent,\n  MAX(CASE WHEN rn = 1 THEN n_deliv END) AS top_deliv\nFROM r GROUP BY dy ORDER BY dy`;\n  return { json: { ...b, sql } };\n});"
+      }
+    },
+    {
+      "id": "b6e3cfe7-9386-4e01-857f-4f8cc66ff157",
+      "name": "Query Exasol",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://metabase.10.161.101.24.nip.io/api/dataset",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "metabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ database: 2, type: \"native\", native: { query: $json.sql } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "metabaseApi": {
+          "id": "dwSjIoOcie0zoBsn",
+          "name": "Metabase account - scaicedo"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "eecab9bf-9208-4f67-994d-7b710862b5c6",
+      "name": "Get Everest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.everest.validity.com/api/2.0/reputation/senderscore/{{ $('Get Brands').item.json.mail2_ip }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KJXcbeAUYHj2iBOL",
+          "name": "Everest - API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5379ff9c-ebe6-4973-a196-03689ad72e43",
+      "name": "Get History",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT ip_address, date::text AS date, score FROM sender_score WHERE ip_address IN (SELECT mail2_ip FROM mail2_brand_config WHERE active) AND date >= current_date - 400",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "1eZL0LK34Dt3rgRN",
+          "name": "Postgres account - admin"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "15745ab5-5b6e-4446-8534-e9c4bbcbc4d6",
+      "name": "Get Previous",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1568,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT DISTINCT ON (brand_code) brand_code, grade FROM mail2_snapshot WHERE as_of < (now() AT TIME ZONE 'America/New_York')::date ORDER BY brand_code, as_of DESC",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "1eZL0LK34Dt3rgRN",
+          "name": "Postgres account - admin"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "db12435c-ada7-42a1-b54f-ca34029b1427",
+      "name": "Compute",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mail2 Bandwidth & Health - nightly compute\n// Pure function: compute(ctx) -> { daily: [...], launches: [...], snapshots: [...], items: [...], alerts: [...] }\n// ctx = { settings, brands:[{brand_code, display_name, mail2_ip}], exa:{brand_code:[rows]}, ev:{brand_code:json|null},\n//         hist:{ip:[{date,score}]}, prev:{brand_code:grade}, today:'YYYY-MM-DD' }\n\nfunction compute(ctx) {\n  const S = ctx.settings;\n  const PB = S.pillar_bands || {};\n  const DAY = 86400000;\n  const iso = d => new Date(d).toISOString().slice(0, 10);\n  const toTime = s => Date.parse(s + 'T00:00:00Z');\n  const num = v => (v === null || v === undefined || v === '' ? null : Number(v));\n  const r100 = v => Math.round(v / 100) * 100;\n  const fmtK = v => {\n    if (v == null) return '-';\n    if (v >= 1e6) return (Math.round(v / 1e5) / 10).toString().replace(/\\.0$/, '') + 'M';\n    if (v >= 1e4) return Math.round(v / 1e3) + 'K';\n    if (v >= 1e3) return (Math.round(v / 100) / 10).toString().replace(/\\.0$/, '') + 'K';\n    return String(Math.round(v));\n  };\n  const median = a => {\n    if (!a.length) return null;\n    const s = [...a].sort((x, y) => x - y), m = Math.floor(s.length / 2);\n    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;\n  };\n  const band = (v, bands) => { for (const [min, pts] of bands) if (v >= min) return pts; return bands[bands.length - 1][1]; };\n  const bandUpTo = (v, bands) => { for (const [max, pts] of bands) if (v <= max) return pts; return bands[bands.length - 1][1]; };\n\n  const minSend = S.clean_min_send || 1000;\n  const out = { daily: [], launches: [], snapshots: [], items: [], alerts: [] };\n\n  for (const b of ctx.brands) {\n    const code = b.brand_code;\n    const rows = (ctx.exa[code] || []).map(r => {\n      const dy = String(Math.round(num(r[0])));\n      return {\n        day: dy.slice(0, 4) + '-' + dy.slice(4, 6) + '-' + dy.slice(6, 8),\n        launches: num(r[1]) || 0, sent: num(r[2]) || 0, deliv: num(r[3]) || 0,\n        top_mid: num(r[4]), top_sent: num(r[5]) || 0, top_deliv: num(r[6]) || 0\n      };\n    }).sort((a, c) => (a.day < c.day ? -1 : 1));\n    const ev = ctx.ev[code] && ctx.ev[code].results ? ctx.ev[code].results : null;\n\n    // Sender Score per day: Guardians history, overridden by Everest trend\n    const score = {};\n    for (const h of (ctx.hist[b.mail2_ip] || [])) score[String(h.date).slice(0, 10)] = num(h.score);\n    if (ev && ev.sender_score && ev.sender_score.trend) for (const t of ev.sender_score.trend) score[t.day] = num(t.value);\n    const scoreDays = Object.keys(score).sort();\n    const hasScore = scoreDays.length > 0 && scoreDays.some(d => score[d] > 0);\n    const scoreOn = d => { // latest known score on or before d (within 7 days)\n      for (let i = 0; i < 8; i++) { const k = iso(toTime(d) - i * DAY); if (score[k] != null && score[k] > 0) return score[k]; }\n      return null;\n    };\n    const complaint = {};\n    if (ev && ev.complaint_rate && ev.complaint_rate.trend) for (const t of ev.complaint_rate.trend) complaint[t.day] = num(t.value) * 100;\n    const complaintOn = d => { for (let i = 0; i < 8; i++) { const k = iso(toTime(d) - i * DAY); if (complaint[k] != null) return complaint[k]; } return null; };\n\n    const endDay = rows.length ? rows[rows.length - 1].day : ctx.today;\n    const endT = toTime(endDay);\n    const inLast = (r, days) => toTime(r.day) > endT - days * DAY;\n    const pct = (d, s) => (s > 0 ? (d / s) * 100 : null);\n\n    const big12 = rows.filter(r => inLast(r, 365) && r.sent >= minSend);\n    const med12 = median(big12.map(r => pct(r.deliv, r.sent))) ?? 99;\n\n    const deliveryOk = p => p != null && (p >= S.clean_min_delivered_pct ||\n      (med12 < S.clean_min_delivered_pct && p >= med12 - S.clean_below_median_pts));\n    const scoreHeld = d => { // false if score falls clean_score_drop_pts and stays down clean_score_drop_days within 7 days after d\n      if (!hasScore) return true;\n      const base = scoreOn(d); if (base == null) return true;\n      let run = 0;\n      for (let i = 1; i <= 7; i++) {\n        const s = score[iso(toTime(d) + i * DAY)];\n        if (s != null && s > 0 && s <= base - S.clean_score_drop_pts) { run++; if (run >= S.clean_score_drop_days) return false; } else if (s != null) run = 0;\n      }\n      return true;\n    };\n    const complaintsOk = d => { const c = complaintOn(d); return c == null || c < S.clean_complaint_disqualify_pct; };\n\n    for (const r of rows) {\n      r.pct = pct(r.deliv, r.sent);\n      r.top_pct = pct(r.top_deliv, r.top_sent);\n      const env = scoreHeld(r.day) && complaintsOk(r.day);\n      r.clean = r.sent >= minSend ? (deliveryOk(r.pct) && env) : null;\n      r.top_clean = r.top_sent >= minSend ? (deliveryOk(r.top_pct) && env) : null;\n    }\n\n    const windowMetrics = (days, N) => {\n      const w = rows.filter(r => inLast(r, days));\n      const cleanDays = w.filter(r => r.clean).sort((a, c) => c.sent - a.sent);\n      const cleanCamp = w.filter(r => r.top_clean).sort((a, c) => c.top_sent - a.top_sent);\n      const hiDay = cleanDays[0] || null;\n      const hiCamp = cleanCamp[0] || null;\n      const brokeDay = hiDay ? w.filter(r => r.clean === false && r.sent > hiDay.sent).sort((a, c) => a.sent - c.sent)[0] : null;\n      const brokeCamp = hiCamp ? w.filter(r => r.top_clean === false && r.top_sent > hiCamp.top_sent).sort((a, c) => a.top_sent - c.top_sent)[0] : null;\n      const total = w.reduce((s, r) => s + r.sent, 0);\n      return {\n        days,\n        enough: cleanDays.length >= N,\n        range_low: cleanDays.length >= N ? Math.round(median(cleanDays.slice(0, N).map(r => r.sent))) : null,\n        range_high: hiDay ? hiDay.sent : null,\n        highest_clean_day: hiDay ? { sent: hiDay.sent, day: hiDay.day, pct: +hiDay.pct.toFixed(1) } : null,\n        largest_clean_campaign: hiCamp ? { sent: hiCamp.top_sent, day: hiCamp.day, pct: +hiCamp.top_pct.toFixed(1), mailing_id: hiCamp.top_mid } : null,\n        broke_day: brokeDay ? { sent: brokeDay.sent, day: brokeDay.day, pct: +brokeDay.pct.toFixed(1) } : null,\n        broke_campaign: brokeCamp ? { sent: brokeCamp.top_sent, day: brokeCamp.day, pct: +brokeCamp.top_pct.toFixed(1) } : null,\n        avg_daily: Math.round(total / days),\n        send_days: w.filter(r => r.sent > 0).length,\n        _cleanCamp: cleanCamp\n      };\n    };\n    const W = { m12: windowMetrics(365, 10), m3: windowMetrics(91, 5), m1: windowMetrics(30, 3) };\n\n    // proven campaign (12m) and one-off check\n    let proven = W.m12.largest_clean_campaign ? W.m12.largest_clean_campaign.sent : 0;\n    let oneOff = false;\n    const cc = W.m12._cleanCamp;\n    if (cc.length >= 2 && cc[0].top_sent > 1.5 * cc[1].top_sent) { proven = cc[1].top_sent; oneOff = true; }\n    for (const k of Object.keys(W)) delete W[k]._cleanCamp;\n\n    // rhythm share of weeks near proven\n    const last365 = rows.filter(r => inLast(r, 365));\n    const weeks = {};\n    for (const r of last365) { const wk = Math.floor((endT - toTime(r.day)) / (7 * DAY)); weeks[wk] = Math.max(weeks[wk] || 0, r.top_sent); }\n    const nearShare = proven ? Object.values(weeks).filter(v => v >= 0.5 * proven).length / 52 : 0;\n    W.m12.share_weeks_near = +nearShare.toFixed(2);\n\n    // ---------- pillars ----------\n    const last90Big = rows.filter(r => inLast(r, 90) && r.sent >= minSend);\n    const vol90 = last90Big.reduce((s, r) => s + r.sent, 0);\n    const resShare = vol90 ? last90Big.filter(r => r.pct >= 95).reduce((s, r) => s + r.sent, 0) / vol90 * 100 : null;\n    const resilience = resShare == null ? PB.resilience.bands[PB.resilience.bands.length - 1][1] : band(resShare, PB.resilience.bands);\n\n    let recent = rows.filter(r => inLast(r, 14) && r.sent > 0);\n    if (!recent.length) recent = rows.filter(r => r.sent > 0).slice(-5);\n    const recSent = recent.reduce((s, r) => s + r.sent, 0);\n    const deliveredNow = recSent ? recent.reduce((s, r) => s + r.deliv, 0) / recSent * 100 : null;\n    const deliveryNowPts = deliveredNow == null ? 0 : band(deliveredNow, PB.delivery_now.bands);\n\n    const lastBig = proven ? [...rows].reverse().find(r => r.top_sent >= 0.5 * proven) : null;\n    const daysSinceBig = lastBig ? Math.round((endT - toTime(lastBig.day)) / DAY) : 9999;\n    const sendDaysPerWeek = rows.filter(r => inLast(r, 30) && r.sent >= 100).length / 30 * 7;\n    const weekly = [];\n    for (let i = 0; i < 13; i++) weekly.push(rows.filter(r => { const a = (endT - toTime(r.day)) / DAY; return a >= i * 7 && a < (i + 1) * 7; }).reduce((s, r) => s + r.sent, 0));\n    const wMean = weekly.reduce((s, v) => s + v, 0) / 13;\n    const cv = wMean ? Math.sqrt(weekly.reduce((s, v) => s + (v - wMean) ** 2, 0) / 13) / wMean : 0;\n    let warmth = PB.warmth.max + bandUpTo(daysSinceBig, PB.warmth.last_big_send_days);\n    for (const [min, pen] of PB.warmth.send_days_per_week) if (sendDaysPerWeek >= min) { warmth += pen; break; }\n    if (cv > PB.warmth.cv_limit) warmth += PB.warmth.cv_penalty;\n    warmth = Math.max(0, warmth);\n    const warmthState = daysSinceBig >= S.cold_days ? 'Cold' : daysSinceBig >= S.flag_cooling_days ? 'Cooling' : 'Warm';\n\n    // ---------- flags ----------\n    const flags = [];\n    const curScore = ev && ev.sender_score ? num(ev.sender_score.score) : null;\n    const scored = curScore != null && curScore > 0;\n    const runBack = (pred) => { let n = 0; for (let i = 0; i < 400; i++) { const k = iso(toTime(ctx.today) - (i + 1) * DAY); const v = score[k]; if (v == null || v <= 0) { if (i > 3) break; else continue; } if (pred(v)) n++; else break; } return n; };\n    if (scored && curScore < S.flag_score_below) flags.push({ code: 'score_low', label: 'Sender Score low', figure: String(curScore), benchmark: S.flag_score_below + '+', open_days: runBack(v => v < S.flag_score_below) });\n    const max30 = Math.max(0, ...scoreDays.filter(d => toTime(d) > toTime(ctx.today) - 30 * DAY).map(d => score[d] || 0));\n    if (scored && max30 - curScore >= S.flag_score_drop) flags.push({ code: 'score_drop', label: 'Sender Score down', figure: curScore + ' (30-day high ' + max30 + ')', benchmark: 'within ' + S.flag_score_drop + ' of high', open_days: runBack(v => max30 - v >= S.flag_score_drop) });\n    const c7 = ev && ev.complaint_rate && ev.complaint_rate['7_day'] ? num(ev.complaint_rate['7_day'].value) : null;\n    const c7pct = c7 == null ? null : c7 * 100;\n    if (c7pct != null && c7pct > S.flag_complaints_pct) {\n      let n = 0; for (let i = 0; i < 120; i++) { const v = complaintOn(iso(toTime(ctx.today) - i * DAY)); if (v != null && v > S.flag_complaints_pct) n++; else break; }\n      flags.push({ code: 'complaints', label: 'Complaints high', figure: c7pct.toFixed(2) + '%', benchmark: 'under ' + S.flag_complaints_pct + '%', open_days: n });\n    }\n    const traps = ev && ev.spam_traps ? num(ev.spam_traps.count) || 0 : 0;\n    if (traps > 0) {\n      const tdays = (ev.spam_traps.trend || []).map(t => t.day).sort();\n      flags.push({ code: 'traps', label: 'Spam-trap hits', figure: String(traps), benchmark: '0', open_days: tdays.length ? Math.round((toTime(ctx.today) - toTime(tdays[0])) / DAY) : 0 });\n    }\n    if (deliveredNow != null && deliveredNow < med12 - S.flag_median_gap_pts) {\n      const lastGood = [...rows].reverse().find(r => r.sent >= minSend && r.pct >= med12 - S.flag_median_gap_pts);\n      flags.push({ code: 'delivery_gap', label: 'Delivery under normal', figure: deliveredNow.toFixed(1) + '%', benchmark: med12.toFixed(1) + '% normal', open_days: lastGood ? Math.round((endT - toTime(lastGood.day)) / DAY) : 365 });\n    }\n    if (warmthState !== 'Warm' && proven) flags.push({ code: 'cooling', label: 'Warmth ' + warmthState, figure: daysSinceBig >= 9999 ? 'no 50%+ send in 12 months' : daysSinceBig + ' days since a 50%+ send', benchmark: 'under ' + S.flag_cooling_days + ' days', open_days: Math.max(0, daysSinceBig - S.flag_cooling_days) });\n    flags.sort((a, c) => c.open_days - a.open_days);\n    const oldest = flags.length ? flags[0].open_days : 0;\n    const standing = bandUpTo(oldest, PB.standing.bands);\n\n    // ---------- score + extremes ----------\n    const total = resilience + deliveryNowPts + warmth + standing;\n    let grade = total >= S.green_min ? 'Green' : total >= S.amber_min ? 'Amber' : 'Red';\n    const extremes = [];\n    const last7 = rows.filter(r => inLast(r, 7) && r.sent > 0);\n    const l7s = last7.reduce((s, r) => s + r.sent, 0);\n    const l7pct = l7s ? last7.reduce((s, r) => s + r.deliv, 0) / l7s * 100 : null;\n    if (scored && curScore < S.red_score_below) extremes.push({ force: 'Red', reason: 'Sender Score ' + curScore + ' (under ' + S.red_score_below + ')' });\n    if (l7pct != null && l7pct < S.red_delivered_below && last7.length >= 2) extremes.push({ force: 'Red', reason: 'Delivered ' + l7pct.toFixed(1) + '% over the last 7 days (under ' + S.red_delivered_below + '%)' });\n    if (daysSinceBig >= S.red_cold_days && sendDaysPerWeek < 1 && proven) extremes.push({ force: 'Red', reason: 'Cold for ' + daysSinceBig + ' days with under 1 send day a week' });\n    if (c7pct != null && c7pct >= S.amber_complaints_pct) extremes.push({ force: 'Amber', reason: 'Complaints ' + c7pct.toFixed(2) + '% (' + S.amber_complaints_pct + '%+)' });\n    if (scored && curScore < S.amber_score_below) extremes.push({ force: 'Amber', reason: 'Sender Score ' + curScore + ' (under ' + S.amber_score_below + ')' });\n    const badSend = last7.filter(r => r.sent >= minSend && r.pct < S.amber_send_delivered_below).sort((a, c) => a.pct - c.pct)[0];\n    if (badSend) extremes.push({ force: 'Amber', reason: 'A ' + fmtK(badSend.sent) + ' send on ' + badSend.day + ' delivered ' + badSend.pct.toFixed(1) + '%' });\n    if (daysSinceBig >= S.cold_days && proven) extremes.push({ force: 'Amber', reason: 'Cold: ' + (daysSinceBig >= 9999 ? 'no' : daysSinceBig + ' days since a') + ' 50%+ send' });\n    if (extremes.some(e => e.force === 'Red')) grade = 'Red';\n    else if (extremes.some(e => e.force === 'Amber') && grade === 'Green') grade = 'Amber';\n    const label = { Green: 'Ready to grow', Amber: 'Grow slowly', Red: 'Fix before growing' }[grade];\n\n    // ---------- plan base + ladders ----------\n    let base = proven;\n    let baseNote = oneOff ? 'Using the next-largest clean campaign; the largest was a one-off.' : 'Largest clean campaign in 12 months.';\n    if (grade === 'Red' || warmthState === 'Cold') {\n      const m1 = W.m1.largest_clean_campaign || W.m3.largest_clean_campaign;\n      if (m1) { base = m1.sent; baseNote = 'Using the recent proven size because the brand is ' + (grade === 'Red' ? 'Red' : 'Cold') + '.'; }\n    }\n    const lowBase = W.m12.avg_daily < S.fast_warmup_max_daily;\n    const pace = grade === 'Green' ? S.green_step_pct : S.amber_step_pct;\n    const fast = lowBase && grade !== 'Red' && !extremes.length;\n    const launchesPerSendDay = (() => { const sd = last365.filter(r => r.sent > 0); return sd.length ? sd.reduce((s, r) => s + r.launches, 0) / sd.length : 1; })();\n    const otherDaily = (() => { const sd = rows.filter(r => inLast(r, 90) && r.top_sent >= minSend); return sd.length ? sd.reduce((t, r) => t + (r.sent - r.top_sent), 0) / sd.length : 0; })();\n    const ladder = (mult, p) => {\n      const steps = []; if (!base) return steps;\n      const target = base * mult; let s = base, i = 0;\n      while (s < target - 1 && i < 60) { s = Math.min(s * (1 + p / 100), target); steps.push({ step: i + 1, day: 1 + i * S.step_gap_days, size: r100(s), daily: r100(s + otherDaily) }); i++; }\n      return steps;\n    };\n    const plan25 = ladder(2.5, pace), plan5 = ladder(5, fast ? S.fast_warmup_step_pct : pace);\n    const weeksOf = st => st.length ? Math.round(((st[st.length - 1].day) / 7) * 2) / 2 : 0;\n    const safeToday = lowBase ? r100(base * 0.4) : base;\n\n    // ---------- actions ----------\n    const trig = new Set();\n    if (grade === 'Red') trig.add('red');\n    if (traps > 0) trig.add('trap_or_blocklist');\n    if (deliveredNow != null && deliveredNow < 95) trig.add('delivery_under_95');\n    if (oldest >= 14) trig.add('flag_open_14');\n    if (flags.some(f => f.code === 'complaints')) trig.add('complaints_flag');\n    if (flags.some(f => f.code === 'score_low' || f.code === 'score_drop')) trig.add('score_flag');\n    if (lowBase) trig.add('low_base');\n    if (warmthState !== 'Warm' || cv > PB.warmth.cv_limit || sendDaysPerWeek < 2) trig.add('warmth');\n    if (grade === 'Green') trig.add(flags.length ? 'green_with_flags' : 'green_no_flags');\n    const fill = t => t.replace(/\\{(\\w+)\\}/g, (m, k) => ({\n      one_month_proven: fmtK((W.m1.largest_clean_campaign || {}).sent || base),\n      oldest_flag_days: String(oldest), ip: b.mail2_ip, safe_today: fmtK(safeToday),\n      three_week_target: fmtK(r100(base * 1.8)), proven_campaign: fmtK(proven), step1: fmtK(plan25[0] ? plan25[0].size : base)\n    }[k] ?? m));\n    const rules = (S.action_rules || []).filter(r => trig.has(r.trigger)).sort((a, c) => c.priority - a.priority);\n    const dflt = rules.find(r => r.trigger === (grade === 'Red' ? 'red' : grade === 'Green' ? (flags.length ? 'green_with_flags' : 'green_no_flags') : '___'));\n    let picked = rules.filter(r => r !== dflt).slice(0, dflt ? 2 : 3);\n    if (dflt) picked.push(dflt);\n    const actions = picked.map(r => ({ trigger: r.trigger, text: fill(r.text) }));\n\n    // ---------- words ----------\n    const campTxt = fmtK(proven), dayTxt = fmtK(W.m12.highest_clean_day ? W.m12.highest_clean_day.sent : null);\n    const verdict = proven\n      ? b.display_name + ' Mail2 can send ' + campTxt + '-recipient campaigns and ' + dayTxt + ' a day without throttling. ' + label + '.'\n      : b.display_name + ' Mail2 has no clean send of ' + fmtK(minSend) + '+ in the last 12 months. ' + label + '.';\n    const topCall = flags[0] ? flags[0].label + ' (' + flags[0].figure + ', benchmark ' + flags[0].benchmark + ', open ' + flags[0].open_days + ' days).' : '';\n    const growth = grade === 'Red'\n      ? 'Growth is paused until ' + (extremes[0] ? extremes[0].reason.toLowerCase() : flags[0] ? flags[0].label.toLowerCase() + ' (' + flags[0].figure + ')' : 'the issue') + ' is fixed, then 2.5x takes ' + weeksOf(plan25) + ' weeks.'\n      : 'To grow campaign size 2.5x (' + fmtK(base * 2.5) + ') takes ' + plan25.length + ' sends, starting at ' + fmtK(plan25[0] ? plan25[0].size : 0) + ' and rising ~' + pace + '% each time, over ' + weeksOf(plan25) + ' weeks. 5x (' + fmtK(base * 5) + ') takes ' + plan5.length + ' sends over ' + weeksOf(plan5) + ' weeks.';\n    const blurb = b.display_name + ' Mail2 is ' + label + ' (' + total + '/100). It can handle ' + campTxt + ' campaigns without throttling, and up to ' + dayTxt + ' over a day. ' + (topCall ? topCall + ' ' : '') + growth;\n\n    // ---------- outputs ----------\n    for (const r of rows) {\n      out.daily.push({ brand_code: code, day: r.day, launches: r.launches, sent: r.sent, delivered: r.deliv, largest_launch: r.top_sent,\n        delivered_pct: r.pct == null ? null : +r.pct.toFixed(3), sender_score: scoreOn(r.day), complaint_rate: complaint[r.day] ?? null,\n        trap_hits: null, is_clean: r.clean });\n      if (r.top_mid) out.launches.push({ brand_code: code, mailing_id: r.top_mid, day: r.day, sent: r.top_sent, delivered: r.top_deliv });\n    }\n    const metrics = { data_through: endDay, windows: W, proven_campaign: proven, plan_base: base, plan_base_note: baseNote,\n      median_delivered_12m: +med12.toFixed(2), delivered_now: deliveredNow == null ? null : +deliveredNow.toFixed(2),\n      sender_score: scored ? curScore : null, score_status: scored ? 'scored' : 'No score yet (volume too low)',\n      complaints_7d_pct: c7pct == null ? null : +c7pct.toFixed(3), trap_hits_30d: traps,\n      warmth: { state: warmthState, days_since_big_send: daysSinceBig >= 9999 ? null : daysSinceBig, send_days_per_week: +sendDaysPerWeek.toFixed(1), weekly_cv: +cv.toFixed(2) },\n      low_base: lowBase, fast_warmup: fast, pace_pct: pace, launches_per_send_day: +launchesPerSendDay.toFixed(2), other_daily_on_big_days: Math.round(otherDaily),\n      safe_today: safeToday, extremes, ip: b.mail2_ip, display_name: b.display_name,\n      plan25: { target: r100(base * 2.5), steps: plan25.length, weeks: weeksOf(plan25), starts: grade === 'Red' ? 'once fixed' : 'next campaign' },\n      plan5: { target: r100(base * 5), steps: plan5.length, weeks: weeksOf(plan5), fast_warmup: fast, starts: grade === 'Red' ? 'once fixed' : 'next campaign' } };\n    const pillars = {\n      resilience: { points: resilience, max: PB.resilience.max, figure: resShare == null ? null : +resShare.toFixed(1), note: resShare == null ? 'No 1K+ sends in 90 days' : resShare.toFixed(0) + '% of volume delivered 95%+ (90 days)' },\n      delivery_now: { points: deliveryNowPts, max: PB.delivery_now.max, figure: deliveredNow == null ? null : +deliveredNow.toFixed(1), note: deliveredNow == null ? 'No recent sends' : deliveredNow.toFixed(1) + '% delivered, last 14 days' },\n      warmth: { points: warmth, max: PB.warmth.max, figure: warmthState, note: warmthState + (daysSinceBig < 9999 ? ', ' + daysSinceBig + ' days since a 50%+ send' : '') + ', ' + sendDaysPerWeek.toFixed(1) + ' send days a week' },\n      standing: { points: standing, max: PB.standing.max, figure: oldest, note: flags.length ? 'Oldest flag open ' + oldest + ' days' : 'No open flags' }\n    };\n    out.snapshots.push({ brand_code: code, as_of: ctx.today, score: total, grade, label, verdict, blurb, metrics, pillars });\n    flags.forEach((f, i) => out.items.push({ brand_code: code, kind: 'flag', seq: i + 1, payload: f }));\n    actions.forEach((a, i) => out.items.push({ brand_code: code, kind: 'action', seq: i + 1, payload: a }));\n    plan25.forEach((s, i) => out.items.push({ brand_code: code, kind: 'plan25', seq: i + 1, payload: s }));\n    plan5.forEach((s, i) => out.items.push({ brand_code: code, kind: 'plan5', seq: i + 1, payload: s }));\n    const prev = ctx.prev[code];\n    if (prev && prev !== grade) out.alerts.push({ brand_code: code, display_name: b.display_name, from: prev, to: grade, label, reason: (extremes[0] && extremes[0].reason) || (flags[0] ? flags[0].label + ' ' + flags[0].figure : 'Score ' + total + '/100'), score: total });\n  }\n  return out;\n}\n\nconst settings = $('Get Settings').first().json.message.settings;\nconst brands = $('Get Brands').all().map(i => i.json);\nconst exaItems = $('Query Exasol').all();\nconst evItems = $('Get Everest').all();\nconst exa = {}, ev = {};\nbrands.forEach((b, i) => {\n  const e = exaItems[i] && exaItems[i].json;\n  exa[b.brand_code] = e && e.data && e.data.rows ? e.data.rows : [];\n  const v = evItems[i] && evItems[i].json;\n  ev[b.brand_code] = v && v.results ? v : null;\n});\nconst hist = {};\nfor (const it of $('Get History').all()) { const h = it.json; if (!h.ip_address) continue; (hist[h.ip_address] = hist[h.ip_address] || []).push({ date: h.date, score: h.score }); }\nconst prev = {};\nfor (const it of $('Get Previous').all()) { if (it.json.brand_code) prev[it.json.brand_code] = it.json.grade; }\nconst today = $now.setZone('America/New_York').toISODate();\nconst o = compute({ settings, brands, exa, ev, hist, prev, today });\nconst missing = brands.filter(b => !exa[b.brand_code].length).map(b => b.brand_code);\nreturn [{ json: { today, daily: JSON.stringify(o.daily), launches: JSON.stringify(o.launches), snapshots: JSON.stringify(o.snapshots), items: JSON.stringify(o.items), alerts: o.alerts, summary: o.snapshots.map(s => s.brand_code + ' ' + s.score + ' ' + s.grade), missing_strongview: missing } }];\n"
+      }
+    },
+    {
+      "id": "926894d4-3d0d-42a5-aa63-fe9d87f14261",
+      "name": "Write Guardians",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2016,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO mail2_daily (brand_code, day, launches, sent, delivered, largest_launch, delivered_pct, sender_score, complaint_rate, trap_hits, is_clean, updated_at)\nSELECT brand_code, day, launches, sent, delivered, largest_launch, delivered_pct, sender_score, complaint_rate, trap_hits, is_clean, now()\nFROM jsonb_to_recordset($1::jsonb) AS x(brand_code text, day date, launches int, sent bigint, delivered bigint, largest_launch bigint, delivered_pct numeric, sender_score numeric, complaint_rate numeric, trap_hits int, is_clean boolean)\nON CONFLICT (brand_code, day) DO UPDATE SET launches = EXCLUDED.launches, sent = EXCLUDED.sent, delivered = EXCLUDED.delivered, largest_launch = EXCLUDED.largest_launch, delivered_pct = EXCLUDED.delivered_pct, sender_score = EXCLUDED.sender_score, complaint_rate = EXCLUDED.complaint_rate, trap_hits = EXCLUDED.trap_hits, is_clean = EXCLUDED.is_clean, updated_at = now();\nINSERT INTO mail2_launch (brand_code, mailing_id, day, sent, delivered, updated_at)\nSELECT brand_code, mailing_id, day, sent, delivered, now() FROM jsonb_to_recordset($2::jsonb) AS x(brand_code text, mailing_id bigint, day date, sent bigint, delivered bigint)\nON CONFLICT (brand_code, mailing_id, day) DO UPDATE SET sent = EXCLUDED.sent, delivered = EXCLUDED.delivered, updated_at = now();\nDELETE FROM mail2_snapshot WHERE as_of = $5::date AND brand_code IN (SELECT brand_code FROM jsonb_to_recordset($3::jsonb) AS s(brand_code text));\nINSERT INTO mail2_snapshot (brand_code, as_of, score, grade, label, verdict, blurb, metrics, pillars)\nSELECT brand_code, as_of, score, grade, label, verdict, blurb, metrics, pillars FROM jsonb_to_recordset($3::jsonb) AS s(brand_code text, as_of date, score int, grade text, label text, verdict text, blurb text, metrics jsonb, pillars jsonb);\nINSERT INTO mail2_snapshot_item (snapshot_id, kind, seq, payload)\nSELECT sn.id, i.kind, i.seq, i.payload FROM jsonb_to_recordset($4::jsonb) AS i(brand_code text, kind text, seq int, payload jsonb)\nJOIN mail2_snapshot sn ON sn.brand_code = i.brand_code AND sn.as_of = $5::date;\nSELECT brand_code, score, grade FROM mail2_snapshot WHERE as_of = $5::date ORDER BY brand_code;",
+        "options": {
+          "queryReplacement": "={{ [ $json.daily, $json.launches, $json.snapshots, $json.items, $json.today ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "1eZL0LK34Dt3rgRN",
+          "name": "Postgres account - admin"
+        }
+      }
+    },
+    {
+      "id": "6d1602c5-20c1-4701-8390-122299969614",
+      "name": "Colour Changes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Compute').first().json.alerts || [];\nconst color = { Green: '#2E7D32', Amber: '#F9A825', Red: '#C62828' };\nreturn a.map(x => ({ json: { ...x, color: color[x.to] || '#0F2945' } }));"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "8809b7fd-f09b-4b9b-8de1-1260d0782234",
+      "name": "Post Colour Change",
+      "type": "n8n-nodes-base.mattermost",
+      "typeVersion": 1,
+      "position": [
+        2464,
+        96
+      ],
+      "parameters": {
+        "channelId": "3coic5jpjjyo7rs88wkot9bdjo",
+        "message": "",
+        "attachments": [
+          {
+            "title": "={{ $json.display_name }} Mail2: {{ $json.from }} to {{ $json.to }} ({{ $json.label }})",
+            "text": "={{ $json.reason }}. Score {{ $json.score }}/100. [Open the Mail2 page](http://martech-desk.corp-apps.com/mail2?brand={{ $json.brand_code }})",
+            "color": "={{ $json.color }}"
+          }
+        ],
+        "otherOptions": {}
+      },
+      "credentials": {
+        "mattermostApi": {
+          "id": "1D4PtSqWCtdoPt4d",
+          "name": "CRM Bot"
+        }
+      }
+    }
+  ],
+  "pinData": null,
+  "repo_name": "runa-n8n-workflow-backups",
+  "repo_owner": "Canice-James",
+  "repo_path": "workflows/",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "America/New_York",
+    "saveDataErrorExecution": "all"
+  },
+  "shared": [
+    {
+      "updatedAt": "2026-11-30T21:22:29.431Z",
+      "createdAt": "2026-11-30T21:22:29.431Z",
+      "role": "workflow:owner",
+      "workflowId": "zo8b3HWcSYb1eacP",
+      "projectId": "SkRIbEuclHCvj5yP"
+    }
+  ],
+  "staticData": {
+    "node:Nightly 06:00 ET": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    }
+  },
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-11-30T21:30:44.023Z",
+  "versionId": "01540862-96a3-4812-830b-cd90664881c7"
+}
