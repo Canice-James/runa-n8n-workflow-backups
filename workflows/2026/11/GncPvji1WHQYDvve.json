@@ -1,0 +1,85 @@
+{
+  "active": false,
+  "activeVersion": null,
+  "activeVersionId": null,
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Call ERPNext",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "createdAt": "2026-11-30T21:15:02.156Z",
+  "id": "GncPvji1WHQYDvve",
+  "isArchived": true,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "name": "TEMP Mail2 MarDesk setup",
+  "nodeGroups": [],
+  "nodes": [
+    {
+      "id": "8242ede5-10b2-4595-83a5-5f23af9ed5f2",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0f1b373f-aff0-4097-8b4c-c50d12bf35ce",
+      "name": "Call ERPNext",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://martech-desk.corp-apps.com/api/resource/DocType?filters=[[\"custom\",\"=\",1]]&fields=[\"name\",\"module\",\"issingle\"]&limit_page_length=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "igXwqEc4qoT2ai3N",
+          "name": "ERPNext API"
+        }
+      }
+    }
+  ],
+  "pinData": null,
+  "repo_name": "runa-n8n-workflow-backups",
+  "repo_owner": "Canice-James",
+  "repo_path": "workflows/",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "shared": [
+    {
+      "updatedAt": "2026-11-30T21:15:02.156Z",
+      "createdAt": "2026-11-30T21:15:02.156Z",
+      "role": "workflow:owner",
+      "workflowId": "GncPvji1WHQYDvve",
+      "projectId": "SkRIbEuclHCvj5yP"
+    }
+  ],
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-11-30T21:15:13.560Z",
+  "versionId": "4785707d-de19-4666-a770-926086959f6c"
+}
