@@ -1,9 +1,9 @@
 {
   "active": true,
   "activeVersion": {
-    "updatedAt": "2026-11-30T21:30:44.027Z",
-    "createdAt": "2026-11-30T21:30:44.027Z",
-    "versionId": "01540862-96a3-4812-830b-cd90664881c7",
+    "updatedAt": "2026-12-01T20:46:24.430Z",
+    "createdAt": "2026-12-01T20:46:24.430Z",
+    "versionId": "5ab59eeb-c9e4-478f-8e86-99709559f14c",
     "workflowId": "zo8b3HWcSYb1eacP",
     "nodes": [
       {
@@ -256,9 +256,9 @@
           "message": "",
           "attachments": [
             {
-              "title": "={{ $json.display_name }} Mail2: {{ $json.from }} to {{ $json.to }} ({{ $json.label }})",
-              "text": "={{ $json.reason }}. Score {{ $json.score }}/100. [Open the Mail2 page](http://martech-desk.corp-apps.com/mail2?brand={{ $json.brand_code }})",
-              "color": "={{ $json.color }}"
+              "color": "={{ $json.color }}",
+              "text": "={{ $json.reason }}. Score {{ $json.score }}/100. [Open Mailing Healthcards](http://martech-desk.corp-apps.com/mailing-health?brand={{ $json.brand_code }})",
+              "title": "={{ $json.display_name }} Mail2: {{ $json.from }} to {{ $json.to }} ({{ $json.label }})"
             }
           ],
           "otherOptions": {}
@@ -407,11 +407,11 @@
     },
     "nodeGroups": [],
     "authors": "Canice James (via MCP)",
-    "name": "Expected day = step + usual other volume",
-    "description": "Updated nodes: Compute",
+    "name": "Alert link text: Mailing Healthcards",
+    "description": "Updated nodes: Post Colour Change",
     "autosaved": false
   },
-  "activeVersionId": "01540862-96a3-4812-830b-cd90664881c7",
+  "activeVersionId": "5ab59eeb-c9e4-478f-8e86-99709559f14c",
   "connections": {
     "Nightly 06:00 ET": {
       "main": [
@@ -806,9 +806,9 @@
         "message": "",
         "attachments": [
           {
-            "title": "={{ $json.display_name }} Mail2: {{ $json.from }} to {{ $json.to }} ({{ $json.label }})",
-            "text": "={{ $json.reason }}. Score {{ $json.score }}/100. [Open the Mail2 page](http://martech-desk.corp-apps.com/mail2?brand={{ $json.brand_code }})",
-            "color": "={{ $json.color }}"
+            "color": "={{ $json.color }}",
+            "text": "={{ $json.reason }}. Score {{ $json.score }}/100. [Open Mailing Healthcards](http://martech-desk.corp-apps.com/mailing-health?brand={{ $json.brand_code }})",
+            "title": "={{ $json.display_name }} Mail2: {{ $json.from }} to {{ $json.to }} ({{ $json.label }})"
           }
         ],
         "otherOptions": {}
@@ -852,6 +852,6 @@
   },
   "tags": [],
   "triggerCount": 1,
-  "updatedAt": "2026-11-30T21:30:44.023Z",
-  "versionId": "01540862-96a3-4812-830b-cd90664881c7"
+  "updatedAt": "2026-12-01T20:46:24.427Z",
+  "versionId": "5ab59eeb-c9e4-478f-8e86-99709559f14c"
 }
