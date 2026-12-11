@@ -250,8 +250,8 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        1184,
-        2576
+        1168,
+        4288
       ]
     },
     {
@@ -265,13 +265,13 @@
           ]
         }
       },
-      "id": "d1ea3cc0-aea2-4d79-a698-a5e91e1eaf9f",
+      "id": "76761ce1-6db1-4996-a4c2-331bc506a128",
       "name": "Cron Hourly1",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
       "position": [
         1184,
-        2368
+        4000
       ]
     },
     {
@@ -300,11 +300,11 @@
             },
             {
               "name": "q1CardId",
-              "value": "CHANGE_ME"
+              "value": "338"
             },
             {
               "name": "q2CardId",
-              "value": "CHANGE_ME"
+              "value": "340"
             },
             {
               "name": "testEpicKey",
@@ -321,32 +321,42 @@
             {
               "name": "parentPageOverride",
               "value": "754717910"
+            },
+            {
+              "name": "metabaseBaseUrl",
+              "value": "http://metabase.10.161.101.24.nip.io"
             }
           ]
         },
         "options": {}
       },
-      "id": "d29d1350-bd5c-4514-a5ee-3bb00305a144",
+      "id": "36f1bc63-6243-47c2-9406-194330a3f9a9",
       "name": "Config1",
       "type": "n8n-nodes-base.set",
       "typeVersion": 2,
       "position": [
         1424,
-        2464
+        4096
       ]
     },
     {
       "parameters": {
-        "resource": "question",
-        "requestOptions": {}
+        "method": "POST",
+        "url": "={{ $('Config1').first().json.metabaseBaseUrl }}/api/card/{{ $('Config1').first().json.q1CardId }}/query/json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "metabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parameters: [] }) }}",
+        "options": {}
       },
-      "id": "9e5167d7-eac8-4111-b704-1f426fffc051",
+      "id": "017ce138-4ed3-4c7e-88a3-8271bfc9d572",
       "name": "Metabase Q1 Live Epics1",
-      "type": "n8n-nodes-base.metabase",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
       "position": [
         1664,
-        2464
+        4096
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -358,16 +368,22 @@
     },
     {
       "parameters": {
-        "resource": "question",
-        "requestOptions": {}
+        "method": "POST",
+        "url": "={{ $('Config1').first().json.metabaseBaseUrl }}/api/card/{{ $('Config1').first().json.q2CardId }}/query/json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "metabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parameters: [] }) }}",
+        "options": {}
       },
-      "id": "514a4c31-adb8-440a-9b00-ad7907ac6815",
+      "id": "d45a13d9-b90c-44f1-ad54-e2c3330e732b",
       "name": "Metabase Q2 Children1",
-      "type": "n8n-nodes-base.metabase",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
       "position": [
         1904,
-        2464
+        4096
       ],
       "executeOnce": true,
       "alwaysOutputData": true,
@@ -382,26 +398,26 @@
       "parameters": {
         "jsCode": "// Une Q1 (epics) con Q2 (hijos) y deja un item por Epic en estado a rastrear.\nconst cfg = $('Config1').first().json;\nconst norm = (s) => String(s || '').toUpperCase().replace(/[–—]/g, '-').replace(/\\s+/g, ' ').trim();\nconst track = new Set(String(cfg.trackStatuses || '').split(',').map(norm).filter(Boolean));\nconst test = cfg.testEpicKey;\nconst epics = $('Metabase Q1 Live Epics1').all().map(i => i.json)\n  .filter(e => e.issue_key && track.has(norm(e.status_name)));\nconst kids = $input.all().map(i => i.json).filter(c => c.issue_key && c.parent_link);\nconst byParent = {};\nfor (const c of kids) (byParent[c.parent_link] = byParent[c.parent_link] || []).push(c);\nconst selected = test ? epics.filter(e => e.issue_key === test) : epics;\nreturn selected.map(e => ({ json: { epic: e, children: byParent[e.issue_key] || [] } }));"
       },
-      "id": "28c0dacb-eae6-426a-8e42-60f3b09c59e2",
+      "id": "07dc0737-f49e-4d8b-9147-338de18b65b9",
       "name": "Group Epics1",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         2160,
-        2464
+        4096
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "d4700ff0-7827-4201-9dfb-dad6ea2827a6",
+      "id": "66acb647-f508-4015-9361-f8ad655447fa",
       "name": "Loop Epics1",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
         2448,
-        2592
+        4224
       ]
     },
     {
@@ -412,13 +428,13 @@
           "queryReplacement": "={{ [ $json.epic.issue_key ] }}"
         }
       },
-      "id": "9bab6fc0-f97c-49cd-b20c-502a00a4d0ab",
+      "id": "89fa0b9a-ffe5-4d58-a911-5cc53abbfc88",
       "name": "Get Mapping1",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
         2720,
-        2576
+        4208
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -437,13 +453,13 @@
         "returnAll": true,
         "options": {}
       },
-      "id": "24d8e6b1-1534-4d5e-8754-2ae7c62352fc",
+      "id": "026fc6de-c4a3-40a0-b562-4f999fcb7016",
       "name": "Jira Epic Comments1",
       "type": "n8n-nodes-base.jira",
       "typeVersion": 1,
       "position": [
         2960,
-        2576
+        4208
       ],
       "alwaysOutputData": true,
       "retryOnFail": true,
@@ -459,13 +475,13 @@
       "parameters": {
         "jsCode": "const hashStr = (s) => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0'); };\n\nconst cfg = $('Config1').first().json;\nconst { epic, children } = $('Loop Epics1').first().json;\nconst mapRow = ($('Get Mapping1').first() || {}).json || {};\nconst mapping = mapRow.epic_key ? mapRow : null;\nconst comments = $input.all().map(i => i.json).filter(c => c && c.id)\n  .sort((a, b) => new Date(a.created) - new Date(b.created)).slice(-10).reverse();\n\nconst esc = (s) => (s === null || s === undefined) ? '' : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst val = (v) => {\n  if (v === null || v === undefined) return '';\n  if (Array.isArray(v)) return v.map(val).filter(Boolean).join(', ');\n  if (typeof v === 'object') return String(v.value || v.name || v.displayName || v.key || '').trim();\n  return String(v).trim();\n};\nconst rawOf = (c) => { let r = c.raw_data; if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } } return r || {}; };\nconst cf = (c, id) => { const f = rawOf(c).fields || {}; return val(f['customfield_' + id] !== undefined ? f['customfield_' + id] : c['customfield_' + id]); };\nconst descOf = (c) => val((rawOf(c).fields || {}).description || c.description);\n\nconst etParts = (iso) => {\n  if (!iso) return null;\n  const d = new Date(iso);\n  if (isNaN(d.getTime())) return null;\n  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(d);\n  const g = (t) => (p.find(x => x.type === t) || {}).value || '';\n  return { date: `${g('month')}/${g('day')}/${g('year')}`, time: `${g('hour')}:${g('minute')}`, ap: g('dayPeriod').toLowerCase().startsWith('p') ? 'p' : 'a' };\n};\n// 11/6/2026 - 12:55p ET  (formato del plan)\nconst fmtET = (iso) => { const p = etParts(iso); return p ? `${p.date} - ${p.time}${p.ap} ET` : (iso ? String(iso) : ''); };\n\n// ---------- Marca -> pagina padre (Wiki Field Mapping) ----------\nconst BRAND_MAP = [\n  { match: ['BVD', 'BOVADA'], name: 'Bovada', parentId: '277422571' },\n  { match: ['OZOON'], name: 'Ozoon', parentId: '277422692' },\n  { match: ['SLOTS'], name: 'Slots', parentId: '277422699' },\n  { match: ['CAFE'], name: 'Cafe Casino', parentId: '277422697' },\n  { match: ['JOE FORTUNE', 'JFT'], name: 'Joe Fortune', parentId: '277422702' },\n  { match: ['BVX'], name: 'BVX', parentId: '337289266' }\n];\nconst brandList = String(epic.brands_combo || epic.brand || '').toUpperCase().split(/[,;|]/).map(s => s.trim()).filter(Boolean);\nconst regionStr = String(epic.regions_combo || epic.region || '').toUpperCase();\nlet brandDisplay = 'All Brands', parentPageId = '277422705';\nif (brandList.length === 1) {\n  const b = brandList[0];\n  if (b.includes('IGN')) {\n    if (regionStr.includes('AUS')) { brandDisplay = 'Ignition AUS'; parentPageId = '459091653'; }\n    else { brandDisplay = 'Ignition UFM'; parentPageId = '277422694'; }\n  } else {\n    const hit = BRAND_MAP.find(x => x.match.some(m => b.includes(m)));\n    if (hit) { brandDisplay = hit.name; parentPageId = hit.parentId; }\n  }\n}\n\n// ---------- Datos del Epic ----------\nconst promoName = (epic.epic_name || '').trim() || (epic.summary || '').replace(/^\\[.*?\\]\\s*/, '').trim();\nconst startRaw = epic.live_date || epic.ideal_live_date || '';\nconst bonuses = children.filter(c => (c.issuetype_name || '').toLowerCase() === 'bonus');\nconst MSG_TYPES = ['edm', 'notification build', 'sms', 'campaign'];\nconst msgKids = children.filter(c => MSG_TYPES.includes((c.issuetype_name || '').toLowerCase()));\nconst endRaw = bonuses.map(b => cf(b, '11221')).find(Boolean) || epic.due_date || '';\nconst audience = [epic.high_level_target_audience, ...bonuses.map(b => cf(b, '26615'))].filter(Boolean).join(' | ');\nconst eligibility = [epic.high_level_details, epic.high_level_campaign_needs].filter(Boolean).join(' | ');\nconst bonusIds = bonuses.map(b => cf(b, '11246')).filter(Boolean);\n\n// imagenes de messaging (raw_data.fields.attachment de EDM / Notification / Campaign)\nconst images = [];\nfor (const k of msgKids) {\n  const atts = (rawOf(k).fields || {}).attachment || [];\n  for (const a of atts) if (a && String(a.mimeType || '').startsWith('image/') && a.content) images.push({ key: k.issue_key, type: k.issuetype_name, name: a.filename || 'image', url: a.content });\n}\nconst landing = [];\nfor (const k of children.filter(c => ['campaign', 'page build'].includes((c.issuetype_name || '').toLowerCase()))) {\n  const m = descOf(k).match(/https?:\\/\\/[^\\s)\\]|>]+/); if (m) landing.push(m[0]);\n}\nconst tcs = bonuses.map(b => descOf(b)).filter(Boolean).join('\\n---\\n');\n\n// ---------- Completitud ----------\nconst missingFields = [];\nif (brandList.length === 0) missingFields.push('Brand');\nif (!promoName) missingFields.push('Name of Promotion');\nif (!startRaw) missingFields.push('Start Date');\nif (!audience) missingFields.push('Targeted Audience');\nif (!eligibility) missingFields.push('Eligibility');\nconst flaggedFields = [];\nif (bonuses.length > 0 && bonusIds.length === 0) flaggedFields.push('CM Bonus ID');\nif (images.length === 0) flaggedFields.push('Player messaging image');\nif (bonuses.length > 0 && !tcs) flaggedFields.push('T&Cs');\nif (!endRaw) flaggedFields.push('End Date');\nconst allFlags = [...missingFields, ...flaggedFields];\n\n// ---------- Fingerprint (payload Metabase + hijos + comentarios) ----------\nconst fingerprint = hashStr(JSON.stringify({\n  epic,\n  children: children.map(c => ({ k: c.issue_key, t: c.issuetype_name, s: c.status_name, u: c.updated_at, b: cf(c, '11246') })).sort((a, b) => String(a.k).localeCompare(String(b.k))),\n  comments: comments.map(c => `${c.id}:${c.updated}`).sort()\n}));\n\nlet action = 'create';\nif (mapping) action = (mapping.status === 'stopped' || mapping.fingerprint !== fingerprint) ? 'update' : 'noop';\nconst event = action === 'create' ? 'CREATED' : (mapping && mapping.status === 'stopped' ? 'RESUMED' : 'UPDATED');\n\nconst startFmt = fmtET(startRaw);\nconst pageTitle = (mapping && mapping.page_title) ? mapping.page_title : `${brandDisplay} | ${promoName}${startFmt ? ' - ' + startFmt : ''}`;\n\n// ---------- HTML (storage format) ----------\nconst J = cfg.jiraBaseUrl;\nconst link = (key) => `<a href=\"${esc(J + '/browse/' + key)}\">${esc(key)}</a>`;\nconst th = (t) => `<th>${esc(t)}</th>`;\nconst row = (label, v) => `<tr>${th(label)}<td>${v}</td></tr>`;\n\nconst callout = allFlags.length\n  ? `<ac:structured-macro ac:name=\"warning\"><ac:rich-text-body><p><strong>Incomplete MAP data:</strong> ${esc(allFlags.join(', '))}</p></ac:rich-text-body></ac:structured-macro>`\n  : `<ac:structured-macro ac:name=\"info\"><ac:rich-text-body><p><strong>Status:</strong> all required fields present. Last synced: ${esc(fmtET(new Date().toISOString()))}</p></ac:rich-text-body></ac:structured-macro>`;\n\nconst overview = `<h2>Campaign Overview</h2><table><tbody>`\n  + row('Brand', esc(brandList.length > 1 ? brandList.join(', ') : brandDisplay))\n  + row('Name of Promotion', esc(promoName))\n  + row('GMO / MAP Number', link(epic.issue_key))\n  + row('Title of Promotion', esc(`${epic.issue_key} - ${epic.summary || ''}`))\n  + row('Epic Status', esc(epic.status_name || ''))\n  + row('Start Date', esc(fmtET(startRaw)))\n  + row('End Date', esc(fmtET(endRaw)))\n  + row('Targeted Audience', esc(audience))\n  + row('Eligibility / Requirements', esc(eligibility))\n  + row('Additional details', esc(epic.high_level_details || ''))\n  + `</tbody></table>`;\n\nconst bonusHtml = bonuses.length === 0\n  ? `<h2>Bonus</h2><p><em>No Bonus child tickets linked yet.</em></p>`\n  : `<h2>Bonus</h2>` + bonuses.map(b => {\n    const m = cf(b, '26489'), fx = cf(b, '26490'), mx = cf(b, '26491') || cf(b, '25517');\n    const amount = [m ? (/%/.test(m) ? m : m + '%') + ' Match' : '', fx ? '$' + fx : '', mx ? 'up to $' + mx : ''].filter(Boolean).join(' ');\n    const iss = [cf(b, '18101'), cf(b, '18102')].filter(Boolean).join(' - ') || 'N/A';\n    const roll = ['Sports:' + cf(b, '26492'), 'Horses:' + cf(b, '26493'), 'Casino:' + cf(b, '26494'), 'Poker:' + cf(b, '26495')].filter(x => !x.endsWith(':')).join(' | ');\n    const bid = cf(b, '11246');\n    return `<table><tbody>`\n      + row('Ticket', link(b.issue_key) + ' (' + esc(b.status_name || '') + ')')\n      + row('Name of Bonus (on site)', esc(cf(b, '26613')))\n      + row('Name of Bonus (in CM)', esc(b.summary || ''))\n      + row('CM Bonus ID', bid ? `<strong>${esc(bid)}</strong>` : '')\n      + row('Bonus Type', esc(cf(b, '11243')))\n      + row('Amount $ or %', esc(amount))\n      + row('Max Cashout on spins', esc(cf(b, '26606')))\n      + row('# of Redemptions', esc(cf(b, '26481')))\n      + row('Issuing Timeframe', esc(iss))\n      + row('Days after Redemption', esc(cf(b, '11236')))\n      + row('Max days bonus is offered', esc(cf(b, '11235')))\n      + row('Rollover', esc(roll))\n      + row('T&Cs', esc(descOf(b)))\n      + `</tbody></table>`;\n  }).join('<p></p>');\n\nconst msgHtml = `<h2>Player Messaging</h2><table><tbody>`\n  + row('Landing page', landing.length ? landing.map(u => `<a href=\"${esc(u)}\">${esc(u)}</a>`).join('<br/>') : '')\n  + row('Message to players (images)', images.length ? images.map(i => `<a href=\"${esc(i.url)}\">${esc(i.key + ' - ' + i.name)}</a>`).join('<br/>') : '')\n  + `</tbody></table>`;\n\nconst kidsHtml = `<h2>All Linked MAP Activities (${children.length})</h2><table><thead><tr>${th('Type')}${th('MAP Key')}${th('Summary')}${th('Status')}</tr></thead><tbody>`\n  + (children.length === 0 ? `<tr><td colspan=\"4\"><em>No linked MAP activities found.</em></td></tr>`\n    : children.map(c => `<tr><td>${esc(c.issuetype_name || '')}</td><td>${link(c.issue_key)}</td><td>${esc(c.summary || '')}</td><td>${esc(c.status_name || '')}</td></tr>`).join(''))\n  + `</tbody></table>`;\n\nconst commentsHtml = `<h2>Last 10 Epic Comments</h2><p>Epic: ${link(epic.issue_key)}</p>`\n  + (comments.length === 0 ? `<p><em>No comments on Epic.</em></p>`\n    : `<ul>${comments.map(c => `<li><strong>${esc((c.author && c.author.displayName) || 'User')}</strong> (${esc(fmtET(c.created))}): ${esc(String(c.body || '').slice(0, 500))}</li>`).join('')}</ul>`);\n\nconst storageBody = callout + overview + bonusHtml + msgHtml + kidsHtml + commentsHtml;\n\nreturn [{\n  json: {\n    epicKey: epic.issue_key,\n    action,\n    event,\n    pageTitle,\n    brandDisplay,\n    parentPageId: cfg.parentPageOverride || parentPageId,\n    spaceKey: cfg.spaceKey,\n    targetPageStatus: cfg.targetPageStatus,\n    dbStatus: cfg.targetPageStatus === 'draft' ? 'draft' : 'current',\n    existingPageId: mapping ? mapping.confluence_page_id : null,\n    fingerprint,\n    missingFields,\n    flaggedFields,\n    allFlags,\n    labels: ['map-epic-' + String(epic.issue_key).toLowerCase(), 'map-tracking-active'],\n    storageBody\n  }\n}];\n"
       },
-      "id": "0be4f0d6-4399-460c-beba-1c0363b98468",
+      "id": "65c67f20-700a-40d9-a91a-361a912235d1",
       "name": "Build Payload1",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         3200,
-        2576
+        4208
       ]
     },
     {
@@ -548,13 +564,13 @@
         },
         "options": {}
       },
-      "id": "74ae5112-017c-47bc-854c-e7a79f4cc205",
+      "id": "496c315e-108a-4078-a5ae-c7af6de49310",
       "name": "Switch Action1",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
       "position": [
         3440,
-        2576
+        4208
       ]
     },
     {
@@ -568,13 +584,13 @@
         "jsonBody": "={{ JSON.stringify({ type: 'page', title: $('Build Payload1').first().json.pageTitle, status: $('Build Payload1').first().json.targetPageStatus, space: { key: $('Build Payload1').first().json.spaceKey }, ancestors: [{ id: $('Build Payload1').first().json.parentPageId }], body: { storage: { value: $('Build Payload1').first().json.storageBody, representation: 'storage' } }, metadata: { labels: $('Build Payload1').first().json.labels.map(l => ({ prefix: 'global', name: l })) } }) }}",
         "options": {}
       },
-      "id": "4c5fee3e-0f43-4b52-afaa-ef676784ca53",
+      "id": "a924b9cd-bbef-44b8-8f47-31e2311a33ef",
       "name": "Confluence Create1",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
         3712,
-        2448
+        4080
       ],
       "retryOnFail": true,
       "maxTries": 2
@@ -595,13 +611,13 @@
         },
         "options": {}
       },
-      "id": "28c2d90a-1dfd-4f17-b15e-223cae34be6d",
+      "id": "b560ea51-459d-40ca-b96a-fb6f2a8f7d8c",
       "name": "Confluence Get Page1",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
         3696,
-        2624
+        4256
       ],
       "retryOnFail": true,
       "maxTries": 2
@@ -617,13 +633,13 @@
         "jsonBody": "={{ JSON.stringify({ id: $('Build Payload1').first().json.existingPageId, type: 'page', title: $('Build Payload1').first().json.pageTitle, status: $('Build Payload1').first().json.targetPageStatus, version: { number: (($json.version && $json.version.number) || 1) + 1 }, body: { storage: { value: $('Build Payload1').first().json.storageBody, representation: 'storage' } } }) }}",
         "options": {}
       },
-      "id": "e3c3fbf6-04f1-4bd9-a69f-3db407d6d9d3",
+      "id": "9755e723-abfe-4a2e-b6f9-ac88d302b40d",
       "name": "Confluence Update1",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
         3952,
-        2624
+        4256
       ],
       "retryOnFail": true,
       "maxTries": 2
@@ -636,13 +652,13 @@
           "queryReplacement": "={{ [ $('Build Payload1').first().json.epicKey, String($json.id || $('Build Payload1').first().json.existingPageId), $('Build Payload1').first().json.spaceKey, $('Build Payload1').first().json.parentPageId, $('Build Payload1').first().json.pageTitle, $('Build Payload1').first().json.fingerprint, $('Build Payload1').first().json.dbStatus, $('Build Payload1').first().json.event.toLowerCase() ] }}"
         }
       },
-      "id": "2107efe0-eb40-4718-bcbe-c6c287d9d629",
+      "id": "d0337ea9-05e7-4e00-b39f-0501215d39af",
       "name": "Upsert Mapping1",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
         4224,
-        2576
+        4208
       ],
       "credentials": {
         "postgres": {
@@ -658,13 +674,13 @@
         "attachments": [],
         "otherOptions": {}
       },
-      "id": "f679d1df-6521-4497-8d84-b3f4396ce684",
+      "id": "4966f93d-08bb-4f35-8d0a-5d5ded7129c2",
       "name": "Mattermost Notify1",
       "type": "n8n-nodes-base.mattermost",
       "typeVersion": 1,
       "position": [
         4464,
-        2576
+        4208
       ],
       "credentials": {
         "mattermostApi": {
@@ -679,13 +695,13 @@
         "query": "SELECT epic_key, confluence_page_id FROM cs_wiki_pages WHERE status <> 'stopped'",
         "options": {}
       },
-      "id": "96f8ef74-1910-4a85-8e69-c34454a77b27",
+      "id": "07c0040f-c921-462a-bdcd-c2fbf84e946d",
       "name": "Get Tracked Pages1",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
         2640,
-        2288
+        3920
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -699,13 +715,13 @@
       "parameters": {
         "jsCode": "// Para el tracking solo cuando el Epic aparece en Q1 con un estado de parada.\nconst cfg = $('Config1').first().json;\nif (cfg.testEpicKey) return [];\nconst norm = (s) => String(s || '').toUpperCase().replace(/[–—]/g, '-').replace(/\\s+/g, ' ').trim();\nconst stop = new Set(String(cfg.stopStatuses || '').split(',').map(norm).filter(Boolean));\nconst stopped = new Map();\nfor (const i of $('Metabase Q1 Live Epics1').all()) {\n  const e = i.json;\n  if (e.issue_key && stop.has(norm(e.status_name))) stopped.set(e.issue_key, e.status_name);\n}\nreturn $input.all().map(i => i.json)\n  .filter(r => r.epic_key && stopped.has(r.epic_key))\n  .map(r => ({ json: { epicKey: r.epic_key, pageId: r.confluence_page_id, status: stopped.get(r.epic_key) } }));"
       },
-      "id": "a0f7bfa3-456b-4f47-a481-a53731f44ba2",
+      "id": "3c37155d-5c09-4c98-8c40-b742e542d19c",
       "name": "Detect Stopped1",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         2880,
-        2288
+        3920
       ]
     },
     {
@@ -716,13 +732,13 @@
           "queryReplacement": "={{ [ $json.epicKey ] }}"
         }
       },
-      "id": "0f63f885-b0df-4e2d-9e9f-3c596ff5801d",
+      "id": "d6506f72-1891-4e3c-812e-9908ac6f18de",
       "name": "Mark Stopped1",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
         3120,
-        2288
+        3920
       ],
       "credentials": {
         "postgres": {
@@ -738,13 +754,13 @@
         "attachments": [],
         "otherOptions": {}
       },
-      "id": "b571fef7-56dd-43b6-8014-5b3ce9fde827",
+      "id": "7a923364-b5e3-417b-95d7-25fd2acfe148",
       "name": "Mattermost Stopped1",
       "type": "n8n-nodes-base.mattermost",
       "typeVersion": 1,
       "position": [
         3360,
-        2288
+        3920
       ],
       "credentials": {
         "mattermostApi": {
@@ -775,6 +791,6 @@
   "staticData": null,
   "tags": [],
   "triggerCount": 0,
-  "updatedAt": "2026-12-03T15:29:37.449Z",
-  "versionId": "49a379e2-ced2-4eac-acd8-051eaefb65cf"
+  "updatedAt": "2026-12-10T15:04:07.585Z",
+  "versionId": "0be9bcba-8a9d-41b9-b406-c9d6d7b4917b"
 }
