@@ -1,0 +1,111 @@
+{
+  "active": false,
+  "activeVersion": null,
+  "activeVersionId": null,
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "List Root",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Native SFTP List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "createdAt": "2026-12-11T18:12:03.075Z",
+  "id": "xItKodgcZMd3vARZ",
+  "isArchived": true,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "name": "TEMP - FTP structure probe",
+  "nodeGroups": [],
+  "nodes": [
+    {
+      "id": "1428d4cf-359c-4bbe-aacd-c3c80650a71a",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "00ee7168-3e40-4f69-af48-621fe4ac73b1",
+      "name": "List Root",
+      "type": "n8n-nodes-ftp-tls.ftpTls",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "list",
+        "path": "/lynton/content/Ignition/edm",
+        "recursive": false
+      },
+      "credentials": {
+        "ftpTls": {
+          "id": "ZBsVLTK58XbWbPxU",
+          "name": "Brand SFTP"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "a402e0d8-cdd7-49f9-84cc-5dc3b655ad95",
+      "name": "Native SFTP List",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        400,
+        200
+      ],
+      "parameters": {
+        "operation": "list",
+        "path": "/lynton/content",
+        "protocol": "sftp",
+        "recursive": false
+      },
+      "credentials": {
+        "sftp": {
+          "id": "q1WVpeQqdsHxu8Lq",
+          "name": "SFTP account"
+        }
+      }
+    }
+  ],
+  "pinData": null,
+  "repo_name": "runa-n8n-workflow-backups",
+  "repo_owner": "Canice-James",
+  "repo_path": "workflows/",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "shared": [
+    {
+      "updatedAt": "2026-12-11T18:12:03.075Z",
+      "createdAt": "2026-12-11T18:12:03.075Z",
+      "role": "workflow:owner",
+      "workflowId": "xItKodgcZMd3vARZ",
+      "projectId": "SkRIbEuclHCvj5yP"
+    }
+  ],
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-12-11T18:17:42.968Z",
+  "versionId": "d969ac7d-40a8-43cf-b66c-ffcef8f43479"
+}
