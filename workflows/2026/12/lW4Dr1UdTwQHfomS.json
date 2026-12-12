@@ -1,0 +1,316 @@
+{
+  "active": false,
+  "activeVersion": null,
+  "activeVersionId": null,
+  "connections": {
+    "Brand Asset Upload Form": {
+      "main": [
+        [
+          {
+            "node": "Prepare Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Files": {
+      "main": [
+        [
+          {
+            "node": "Valid Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Request?": {
+      "main": [
+        [
+          {
+            "node": "Upload to Brand Server",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upload Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Brand Server": {
+      "main": [
+        [
+          {
+            "node": "Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Summary": {
+      "main": [
+        [
+          {
+            "node": "Upload Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "createdAt": "2026-12-11T18:17:38.735Z",
+  "id": "lW4Dr1UdTwQHfomS",
+  "isArchived": true,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "name": "Brand Asset Upload (FTP)",
+  "nodeGroups": [],
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Brand Asset Upload",
+        "formDescription": "Upload email or banner assets to the brand asset server. Files go into a new folder named after the ticket, for example <b>Ignition / edm / MAP-1234</b>. Uploading a file with the same name into the same ticket folder replaces it.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Brand",
+              "fieldType": "dropdown",
+              "fieldName": "brand",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Ignition"
+                  },
+                  {
+                    "option": "Cafe Casino"
+                  },
+                  {
+                    "option": "Slots.lv"
+                  },
+                  {
+                    "option": "BodogIO"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Asset type",
+              "fieldType": "dropdown",
+              "fieldName": "assetType",
+              "defaultValue": "Email (EDM)",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Email (EDM)"
+                  },
+                  {
+                    "option": "Banners"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Jira ticket",
+              "fieldName": "ticket",
+              "placeholder": "MAP-1234",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Files",
+              "fieldType": "file",
+              "fieldName": "files",
+              "acceptFileTypes": ".jpg,.jpeg,.png,.gif,.webp,.svg,.html,.htm,.mp4,.webm,.css,.woff,.woff2,.ttf,.pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Upload",
+          "path": "brand-asset-upload"
+        }
+      },
+      "id": "071ee600-0207-42c9-855d-77abd3b59457",
+      "name": "Brand Asset Upload Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        96
+      ],
+      "webhookId": "922c0b9a-a55c-4d7e-9ad6-83241d5ee097"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Brand -> folder on /lynton/content, with that brand's own subfolder names\nconst BRANDS = {\n  'Ignition':    { folder: 'Ignition',   edm: 'edm', banners: 'banners' },\n  'Cafe Casino': { folder: 'CafeCasino', edm: 'edm', banners: 'banner'  },\n  'Slots.lv':    { folder: 'SLOTS',      edm: 'edm', banners: 'Banners' },\n  'BodogIO':     { folder: 'BIO',        edm: 'edm', banners: 'banners' },\n};\nconst ROOT = '/lynton/content';\n\nconst src = $input.first();\nconst f = src.json;\nconst pick = (...keys) => { for (const k of keys) if (f[k] !== undefined && f[k] !== '') return f[k]; return ''; };\n\nconst brandName = String(pick('brand', 'Brand'));\nconst brand = BRANDS[brandName];\nif (!brand) return [{ json: { valid: false, message: 'Unknown brand: ' + brandName } }];\n\nconst typeLabel = String(pick('assetType', 'Asset type'));\nconst sub = typeLabel.startsWith('Banner') ? brand.banners : brand.edm;\n\nconst rawTicket = String(pick('ticket', 'Jira ticket')).trim().toUpperCase().replace(/\\s+/g, '');\nconst m = rawTicket.match(/^(MAP|GMO)-?(\\d{1,6})$/);\nif (!m) return [{ json: { valid: false, message: 'The ticket should look like MAP-1234 (you entered \"' + rawTicket + '\").' } }];\nconst ticket = m[1] + '-' + m[2];\n\nconst folder = ROOT + '/' + brand.folder + '/' + sub + '/' + ticket;\nconst binaries = src.binary || {};\nconst keys = Object.keys(binaries);\nif (!keys.length) return [{ json: { valid: false, message: 'No files were attached.' } }];\n\nconst used = new Set();\nreturn keys.map((key) => {\n  const b = binaries[key];\n  const original = b.fileName || key;\n  let clean = original.replace(/\\s+/g, '-').replace(/[^A-Za-z0-9._-]/g, '').replace(/-+/g, '-') || key;\n  // keep names unique within this upload\n  let name = clean, n = 1;\n  while (used.has(name.toLowerCase())) { const dot = clean.lastIndexOf('.'); name = dot > 0 ? clean.slice(0, dot) + '-' + n + clean.slice(dot) : clean + '-' + n; n++; }\n  used.add(name.toLowerCase());\n  return {\n    json: { valid: true, brand: brandName, assetType: typeLabel, ticket, folder, originalName: original, fileName: name, remotePath: folder + '/' + name },\n    binary: { data: b },\n  };\n});"
+      },
+      "id": "b0953c91-7a94-4be4-86f4-e25930465d4b",
+      "name": "Prepare Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "30bcab83-e937-453a-9179-e1df56ebdd3b",
+      "name": "Valid Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "upload",
+        "path": "={{ $json.remotePath }}",
+        "options": {}
+      },
+      "id": "08dd9b77-111b-43d6-952d-656be8cb3e62",
+      "name": "Upload to Brand Server",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "sftp": {
+          "id": "q1WVpeQqdsHxu8Lq",
+          "name": "SFTP Account BVD"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const files = $('Prepare Files').all().map(i => i.json);\nconst first = files[0];\nconst list = files.map(x => x.fileName + (x.fileName !== x.originalName ? ' (renamed from ' + x.originalName + ')' : '')).join('\\n');\nreturn [{ json: {\n  title: files.length + ' file' + (files.length === 1 ? '' : 's') + ' uploaded',\n  message: first.brand + ' / ' + first.assetType + ' / ' + first.ticket + '\\nFolder: ' + first.folder + '\\n\\n' + list\n} }];"
+      },
+      "id": "4af8e67f-9e15-4beb-83c2-5c774c1fe32d",
+      "name": "Build Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ $json.title }}",
+        "completionMessage": "={{ $json.message }}",
+        "options": {}
+      },
+      "id": "127003a2-2291-4102-a97a-12cf19e6c0e5",
+      "name": "Upload Complete",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1120,
+        0
+      ],
+      "webhookId": "5e4262ed-65c7-427d-9b9b-ade7349cb4df"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Nothing was uploaded",
+        "completionMessage": "={{ $json.message }} Go back and try again.",
+        "options": {}
+      },
+      "id": "d9c67617-7023-4424-b1ad-c356b82d8d5a",
+      "name": "Upload Rejected",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        672,
+        192
+      ],
+      "webhookId": "a7168e11-b4a6-4853-9561-32952bd9156e"
+    },
+    {
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "upload",
+        "path": "={{ $json.remotePath }}",
+        "options": {}
+      },
+      "id": "f76bfb94-6693-4011-b027-9e5890216f2a",
+      "name": "Upload to Brand Server1",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        -176
+      ],
+      "credentials": {
+        "sftp": {
+          "id": "q1WVpeQqdsHxu8Lq",
+          "name": "SFTP Account BVD"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "repo_name": "runa-n8n-workflow-backups",
+  "repo_owner": "Canice-James",
+  "repo_path": "workflows/",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "shared": [
+    {
+      "updatedAt": "2026-12-11T18:17:38.735Z",
+      "createdAt": "2026-12-11T18:17:38.735Z",
+      "role": "workflow:owner",
+      "workflowId": "lW4Dr1UdTwQHfomS",
+      "projectId": "SkRIbEuclHCvj5yP"
+    }
+  ],
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-12-11T19:38:37.496Z",
+  "versionId": "dd6c4ce5-ddd6-420f-b9c0-3eb7d3d9aa36"
+}
