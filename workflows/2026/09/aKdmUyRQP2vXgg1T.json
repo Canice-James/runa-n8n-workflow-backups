@@ -1143,7 +1143,9 @@
       "name": "HTTP Request"
     },
     {
-      "parameters": {},
+      "parameters": {
+        "path": "/lynton"
+      },
       "type": "n8n-nodes-ftp-tls.ftpTls",
       "typeVersion": 1,
       "position": [
@@ -1190,6 +1192,6 @@
   },
   "tags": [],
   "triggerCount": 1,
-  "updatedAt": "2026-11-30T16:42:24.658Z",
-  "versionId": "42ff4365-1b51-468e-8910-180c7d047fb9"
+  "updatedAt": "2026-12-11T17:08:48.304Z",
+  "versionId": "13a8af6c-1ddb-4e81-83db-6f594ebfd043"
 }
