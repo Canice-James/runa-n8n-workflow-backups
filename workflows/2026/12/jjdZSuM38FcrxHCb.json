@@ -1,0 +1,298 @@
+{
+  "active": false,
+  "activeVersion": null,
+  "activeVersionId": null,
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "BVX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BVX": {
+      "main": [
+        [
+          {
+            "node": "BVD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BVD": {
+      "main": [
+        [
+          {
+            "node": "BDG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BDG": {
+      "main": [
+        [
+          {
+            "node": "SLV CFC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SLV CFC": {
+      "main": [
+        [
+          {
+            "node": "JFT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JFT": {
+      "main": [
+        [
+          {
+            "node": "JFT LATAM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JFT LATAM": {
+      "main": [
+        [
+          {
+            "node": "BDG inner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "createdAt": "2026-12-11T19:26:11.502Z",
+  "id": "jjdZSuM38FcrxHCb",
+  "isArchived": true,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "name": "TEMP - brand SFTP probe",
+  "nodeGroups": [],
+  "nodes": [
+    {
+      "id": "be532e39-9c0f-4221-b132-0102c7a8ca6e",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "44e24743-cb55-4ec3-a7e9-84b2514a340a",
+      "name": "BVX",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "list",
+        "path": "/assetsbvx/EDM",
+        "recursive": false
+      },
+      "credentials": {
+        "sftp": {
+          "id": "l8j46BDn3uKF4oez",
+          "name": "SFTP account BVX"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "be83d066-dfa4-46eb-a30c-6e75932965ab",
+      "name": "BVD",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "list",
+        "path": "/imagesbov/images",
+        "recursive": false
+      },
+      "credentials": {
+        "sftp": {
+          "id": "q1WVpeQqdsHxu8Lq",
+          "name": "SFTP Account BVD"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c16f3c1b-d9ba-4eaf-ba8c-c77f9401d1c0",
+      "name": "BDG",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "list",
+        "path": "/assetsbg/images",
+        "recursive": false
+      },
+      "credentials": {
+        "sftp": {
+          "id": "rdDHOAxcNyqiqtLZ",
+          "name": "SFTP account BDG"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b385ec90-f41c-4ff7-9be4-eeda6dd301ea",
+      "name": "SLV CFC",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "list",
+        "path": "/lynton/content",
+        "recursive": false
+      },
+      "credentials": {
+        "sftp": {
+          "id": "X2wU53WDlhHtU7KX",
+          "name": "SFTP account SLV CFC"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "disabled": true
+    },
+    {
+      "id": "0405f3ac-7ed1-4ebf-922a-4f085415b96f",
+      "name": "JFT",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "list",
+        "path": "/ca_assets/joefortune",
+        "recursive": false
+      },
+      "credentials": {
+        "sftp": {
+          "id": "2uLFJEBcR1rOMmRu",
+          "name": "SFTP account JFT"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f5f2fba6-29be-4ba5-89f3-38240a0611c3",
+      "name": "JFT LATAM",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        0
+      ],
+      "parameters": {
+        "operation": "list",
+        "path": "/ca_assets/ignition-latam",
+        "protocol": "sftp",
+        "recursive": false
+      },
+      "credentials": {
+        "sftp": {
+          "id": "2uLFJEBcR1rOMmRu",
+          "name": "SFTP account JFT"
+        }
+      }
+    },
+    {
+      "id": "f72e8c0b-2579-41ba-af6d-c3077a965199",
+      "name": "BDG inner",
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1.1,
+      "position": [
+        1600,
+        0
+      ],
+      "parameters": {
+        "operation": "list",
+        "path": "/assetsbg/assetsbg",
+        "protocol": "sftp",
+        "recursive": false
+      },
+      "credentials": {
+        "sftp": {
+          "id": "rdDHOAxcNyqiqtLZ",
+          "name": "SFTP account BDG"
+        }
+      }
+    }
+  ],
+  "pinData": null,
+  "repo_name": "runa-n8n-workflow-backups",
+  "repo_owner": "Canice-James",
+  "repo_path": "workflows/",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "shared": [
+    {
+      "updatedAt": "2026-12-11T19:26:11.502Z",
+      "createdAt": "2026-12-11T19:26:11.502Z",
+      "role": "workflow:owner",
+      "workflowId": "jjdZSuM38FcrxHCb",
+      "projectId": "SkRIbEuclHCvj5yP"
+    }
+  ],
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-12-11T19:30:51.121Z",
+  "versionId": "71444b95-ce7d-4518-85e8-7dff05a88551"
+}
