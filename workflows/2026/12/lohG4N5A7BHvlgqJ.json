@@ -1,0 +1,262 @@
+{
+  "active": false,
+  "activeVersion": null,
+  "activeVersionId": null,
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Cafe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cafe": {
+      "main": [
+        [
+          {
+            "node": "Slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slots": {
+      "main": [
+        [
+          {
+            "node": "BIO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BIO": {
+      "main": [
+        [
+          {
+            "node": "Upload Test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Test": {
+      "main": [
+        [
+          {
+            "node": "List Test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Test": {
+      "main": [
+        [
+          {
+            "node": "Delete Test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "createdAt": "2026-12-11T18:14:25.976Z",
+  "id": "lohG4N5A7BHvlgqJ",
+  "isArchived": true,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "name": "TEMP - FTP probe 2",
+  "nodeGroups": [],
+  "nodes": [
+    {
+      "id": "f89b9231-5587-4568-a52a-7fa64a00e655",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "65afee87-2cbc-4ae9-a417-e8320aa3bc2b",
+      "name": "Cafe",
+      "type": "n8n-nodes-ftp-tls.ftpTls",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "list",
+        "path": "/lynton/content/CafeCasino",
+        "recursive": false
+      },
+      "credentials": {
+        "ftpTls": {
+          "id": "ZBsVLTK58XbWbPxU",
+          "name": "Brand SFTP"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "904000fa-d594-4567-a2c1-41a811702c67",
+      "name": "Slots",
+      "type": "n8n-nodes-ftp-tls.ftpTls",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "operation": "list",
+        "path": "/lynton/content/SLOTS",
+        "recursive": false
+      },
+      "credentials": {
+        "ftpTls": {
+          "id": "ZBsVLTK58XbWbPxU",
+          "name": "Brand SFTP"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6250cc62-9fa0-479e-9451-724d8f07ca47",
+      "name": "BIO",
+      "type": "n8n-nodes-ftp-tls.ftpTls",
+      "typeVersion": 1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "operation": "list",
+        "path": "/lynton/content/BIO",
+        "recursive": false
+      },
+      "credentials": {
+        "ftpTls": {
+          "id": "ZBsVLTK58XbWbPxU",
+          "name": "Brand SFTP"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "34762689-f532-41af-8c18-dfdbe71cf299",
+      "name": "Upload Test",
+      "type": "n8n-nodes-ftp-tls.ftpTls",
+      "typeVersion": 1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "operation": "upload",
+        "path": "/lynton/content/corp/n8n-folder-test/sub/test.txt",
+        "binaryData": false,
+        "fileContent": "n8n test"
+      },
+      "credentials": {
+        "ftpTls": {
+          "id": "ZBsVLTK58XbWbPxU",
+          "name": "Brand SFTP"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "9b0c7e71-1e3d-47a1-bd8f-5975a71eb4ba",
+      "name": "List Test",
+      "type": "n8n-nodes-ftp-tls.ftpTls",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "operation": "list",
+        "path": "/lynton/content/corp/n8n-folder-test/sub",
+        "recursive": false
+      },
+      "credentials": {
+        "ftpTls": {
+          "id": "ZBsVLTK58XbWbPxU",
+          "name": "Brand SFTP"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "152c56d7-d7a0-4bd5-9b16-c098147ed3dd",
+      "name": "Delete Test",
+      "type": "n8n-nodes-ftp-tls.ftpTls",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "operation": "delete",
+        "path": "/lynton/content/corp/n8n-folder-test",
+        "recursive": true
+      },
+      "credentials": {
+        "ftpTls": {
+          "id": "ZBsVLTK58XbWbPxU",
+          "name": "Brand SFTP"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": null,
+  "repo_name": "runa-n8n-workflow-backups",
+  "repo_owner": "Canice-James",
+  "repo_path": "workflows/",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "shared": [
+    {
+      "updatedAt": "2026-12-11T18:14:25.976Z",
+      "createdAt": "2026-12-11T18:14:25.976Z",
+      "role": "workflow:owner",
+      "workflowId": "lohG4N5A7BHvlgqJ",
+      "projectId": "SkRIbEuclHCvj5yP"
+    }
+  ],
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-12-11T18:17:43.628Z",
+  "versionId": "5e5a7811-ed2d-44eb-b4c1-06574c69a268"
+}
