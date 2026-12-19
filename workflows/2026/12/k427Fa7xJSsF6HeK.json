@@ -1,31 +1,21 @@
 {
   "active": true,
   "activeVersion": {
-    "updatedAt": "2026-12-11T19:44:18.147Z",
-    "createdAt": "2026-12-11T19:38:24.487Z",
-    "versionId": "892ddcd7-c5f0-40b0-9101-632e51665732",
+    "updatedAt": "2026-12-18T15:48:46.601Z",
+    "createdAt": "2026-12-18T15:48:34.459Z",
+    "versionId": "db07182e-ede2-4ecc-8bfa-6e180488cf9e",
     "workflowId": "k427Fa7xJSsF6HeK",
     "nodes": [
       {
-        "id": "071ee600-0207-42c9-855d-77abd3b59457",
-        "name": "Brand Asset Upload Form",
-        "type": "n8n-nodes-base.formTrigger",
-        "typeVersion": 2.6,
-        "position": [
-          0,
-          512
-        ],
         "parameters": {
-          "authentication": "none",
           "formTitle": "Brand Asset Upload",
           "formDescription": "Upload email assets to the brand CDN. Files go into a new folder named after the ticket, and you get the direct CDN links when the upload finishes. Uploading a file with the same name into the same ticket folder replaces it.",
           "formFields": {
             "values": [
               {
                 "fieldLabel": "Brand",
-                "fieldName": "brand",
                 "fieldType": "dropdown",
-                "requiredField": true,
+                "fieldName": "brand",
                 "fieldOptions": {
                   "values": [
                     {
@@ -50,22 +40,21 @@
                       "option": "Ozoon (Bodog)"
                     }
                   ]
-                }
+                },
+                "requiredField": true
               },
               {
                 "fieldLabel": "Jira ticket",
                 "fieldName": "ticket",
-                "fieldType": "text",
-                "requiredField": true,
-                "placeholder": "MAP-1234"
+                "placeholder": "MAP-1234",
+                "requiredField": true
               },
               {
                 "fieldLabel": "Files",
-                "fieldName": "files",
                 "fieldType": "file",
-                "requiredField": true,
-                "multipleFiles": true,
-                "acceptFileTypes": ".jpg,.jpeg,.png,.gif,.webp,.svg,.html,.htm,.mp4,.webm,.css,.woff,.woff2,.ttf,.pdf"
+                "fieldName": "files",
+                "acceptFileTypes": ".jpg,.jpeg,.png,.gif,.webp,.svg,.html,.htm,.mp4,.webm,.css,.woff,.woff2,.ttf,.pdf",
+                "requiredField": true
               }
             ]
           },
@@ -76,9 +65,20 @@
             "path": "brand-asset-upload"
           }
         },
+        "id": "071ee600-0207-42c9-855d-77abd3b59457",
+        "name": "Brand Asset Upload Form",
+        "type": "n8n-nodes-base.formTrigger",
+        "typeVersion": 2.6,
+        "position": [
+          0,
+          512
+        ],
         "webhookId": "0e6fa65a-c573-483c-a521-c57d1e232f79"
       },
       {
+        "parameters": {
+          "jsCode": "// Brand -> SFTP server, upload folder (ticket folder is added below) and public CDN base\nconst BRANDS = {\n  'Bovada':        { server: 'bvd',    dir: '/imagesbov/images/edm',      cdn: 'https://cdn3.imagestore.lv/imagesbov/images/edm' },\n  'BVX':           { server: 'bvx',    dir: '/assetsbvx/EDM',             cdn: 'https://cdn3.imagestore.lv/assetsbvx/EDM' },\n  'Ignition':      { server: 'lynton', dir: '/lynton/content/Ignition/edm',   cdn: 'https://www.assetfolder.eu/Ignition/edm' },\n  'Cafe Casino':   { server: 'lynton', dir: '/lynton/content/CafeCasino/edm', cdn: 'https://www.assetfolder.eu/CafeCasino/edm' },\n  'Slots.lv':      { server: 'lynton', dir: '/lynton/content/SLOTS/edm',      cdn: 'https://www.assetfolder.eu/SLOTS/edm' },\n  'Joe Fortune':   { server: 'jft',    dir: '/ca_assets/joefortune',      cdn: 'https://cdn4.imagestore.lv/joefortune' },\n  'Ozoon (Bodog)': { server: 'bdg',    dir: '/assetsbg/images/ozoon/edm', cdn: 'http://11.cdn.bit2host.eu/assetsbg/images/ozoon/edm' },\n};\n\nconst src = $input.first();\nconst f = src.json;\nconst pick = (...keys) => { for (const k of keys) if (f[k] !== undefined && f[k] !== '') return f[k]; return ''; };\n\nconst brandName = String(pick('brand', 'Brand'));\nconst brand = BRANDS[brandName];\nif (!brand) return [{ json: { valid: false, message: 'Unknown brand: ' + brandName + '.' } }];\n\nconst rawTicket = String(pick('ticket', 'Jira ticket')).trim().toUpperCase().replace(/\\s+/g, '');\nconst m = rawTicket.match(/^(MAP|GMO)-?(\\d{1,6})$/);\nif (!m) return [{ json: { valid: false, message: 'The ticket should look like MAP-1234 (you entered \"' + rawTicket + '\").' } }];\n// const ticket = m[1] + '-' + m[2];\nconst ticket = m[1] + m[2];\n\nconst folder = brand.dir + '/' + ticket;\nconst cdnFolder = brand.cdn + '/' + ticket;\nconst binaries = src.binary || {};\nconst keys = Object.keys(binaries);\nif (!keys.length) return [{ json: { valid: false, message: 'No files were attached.' } }];\n\nconst used = new Set();\nreturn keys.map((key) => {\n  const b = binaries[key];\n  const original = b.fileName || key;\n  const clean = original.replace(/\\s+/g, '-').replace(/[^A-Za-z0-9._-]/g, '').replace(/-+/g, '-') || key;\n  let name = clean, n = 1;\n  while (used.has(name.toLowerCase())) { const dot = clean.lastIndexOf('.'); name = dot > 0 ? clean.slice(0, dot) + '-' + n + clean.slice(dot) : clean + '-' + n; n++; }\n  used.add(name.toLowerCase());\n  return {\n    json: { valid: true, brand: brandName, server: brand.server, ticket, folder, cdnFolder, originalName: original, fileName: name, remotePath: folder + '/' + name, cdnUrl: cdnFolder + '/' + name },\n    binary: { data: b },\n  };\n});"
+        },
         "id": "b0953c91-7a94-4be4-86f4-e25930465d4b",
         "name": "Prepare Files",
         "type": "n8n-nodes-base.code",
@@ -86,28 +86,16 @@
         "position": [
           224,
           512
-        ],
-        "parameters": {
-          "mode": "runOnceForAllItems",
-          "language": "javaScript",
-          "jsCode": "// Brand -> SFTP server, upload folder (ticket folder is added below) and public CDN base\nconst BRANDS = {\n  'Bovada':        { server: 'bvd',    dir: '/imagesbov/images/edm',      cdn: 'https://cdn3.imagestore.lv/imagesbov/images/edm' },\n  'BVX':           { server: 'bvx',    dir: '/assetsbvx/EDM',             cdn: 'https://cdn3.imagestore.lv/assetsbvx/EDM' },\n  'Ignition':      { server: 'lynton', dir: '/lynton/content/Ignition/edm',   cdn: 'https://www.assetfolder.eu/Ignition/edm' },\n  'Cafe Casino':   { server: 'lynton', dir: '/lynton/content/CafeCasino/edm', cdn: 'https://www.assetfolder.eu/CafeCasino/edm' },\n  'Slots.lv':      { server: 'lynton', dir: '/lynton/content/SLOTS/edm',      cdn: 'https://www.assetfolder.eu/SLOTS/edm' },\n  'Joe Fortune':   { server: 'jft',    dir: '/ca_assets/joefortune',      cdn: 'https://cdn4.imagestore.lv/joefortune' },\n  'Ozoon (Bodog)': { server: 'bdg',    dir: '/assetsbg/images/ozoon/edm', cdn: 'http://11.cdn.bit2host.eu/assetsbg/images/ozoon/edm' },\n};\n\nconst src = $input.first();\nconst f = src.json;\nconst pick = (...keys) => { for (const k of keys) if (f[k] !== undefined && f[k] !== '') return f[k]; return ''; };\n\nconst brandName = String(pick('brand', 'Brand'));\nconst brand = BRANDS[brandName];\nif (!brand) return [{ json: { valid: false, message: 'Unknown brand: ' + brandName + '.' } }];\n\nconst rawTicket = String(pick('ticket', 'Jira ticket')).trim().toUpperCase().replace(/\\s+/g, '');\nconst m = rawTicket.match(/^(MAP|GMO)-?(\\d{1,6})$/);\nif (!m) return [{ json: { valid: false, message: 'The ticket should look like MAP-1234 (you entered \"' + rawTicket + '\").' } }];\nconst ticket = m[1] + '-' + m[2];\n\nconst folder = brand.dir + '/' + ticket;\nconst cdnFolder = brand.cdn + '/' + ticket;\nconst binaries = src.binary || {};\nconst keys = Object.keys(binaries);\nif (!keys.length) return [{ json: { valid: false, message: 'No files were attached.' } }];\n\nconst used = new Set();\nreturn keys.map((key) => {\n  const b = binaries[key];\n  const original = b.fileName || key;\n  const clean = original.replace(/\\s+/g, '-').replace(/[^A-Za-z0-9._-]/g, '').replace(/-+/g, '-') || key;\n  let name = clean, n = 1;\n  while (used.has(name.toLowerCase())) { const dot = clean.lastIndexOf('.'); name = dot > 0 ? clean.slice(0, dot) + '-' + n + clean.slice(dot) : clean + '-' + n; n++; }\n  used.add(name.toLowerCase());\n  return {\n    json: { valid: true, brand: brandName, server: brand.server, ticket, folder, cdnFolder, originalName: original, fileName: name, remotePath: folder + '/' + name, cdnUrl: cdnFolder + '/' + name },\n    binary: { data: b },\n  };\n});"
-        }
+        ]
       },
       {
-        "id": "30bcab83-e937-453a-9179-e1df56ebdd3b",
-        "name": "Valid Request?",
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2.2,
-        "position": [
-          448,
-          512
-        ],
         "parameters": {
           "conditions": {
             "options": {
               "caseSensitive": true,
               "leftValue": "",
-              "typeValidation": "loose"
+              "typeValidation": "loose",
+              "version": 1
             },
             "conditions": [
               {
@@ -120,28 +108,29 @@
               }
             ],
             "combinator": "and"
-          }
-        }
+          },
+          "options": {}
+        },
+        "id": "30bcab83-e937-453a-9179-e1df56ebdd3b",
+        "name": "Valid Request?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          448,
+          512
+        ]
       },
       {
-        "id": "53230c1e-1fbe-45a7-a25d-d093d5e9d370",
-        "name": "Route by Server",
-        "type": "n8n-nodes-base.switch",
-        "typeVersion": 3.2,
-        "position": [
-          672,
-          336
-        ],
         "parameters": {
           "rules": {
             "values": [
               {
-                "outputKey": "Slots / Cafe / Ignition",
                 "conditions": {
                   "options": {
                     "caseSensitive": true,
                     "leftValue": "",
-                    "typeValidation": "strict"
+                    "typeValidation": "strict",
+                    "version": 1
                   },
                   "conditions": [
                     {
@@ -157,12 +146,12 @@
                 }
               },
               {
-                "outputKey": "BVX",
                 "conditions": {
                   "options": {
                     "caseSensitive": true,
                     "leftValue": "",
-                    "typeValidation": "strict"
+                    "typeValidation": "strict",
+                    "version": 1
                   },
                   "conditions": [
                     {
@@ -178,12 +167,12 @@
                 }
               },
               {
-                "outputKey": "Bovada",
                 "conditions": {
                   "options": {
                     "caseSensitive": true,
                     "leftValue": "",
-                    "typeValidation": "strict"
+                    "typeValidation": "strict",
+                    "version": 1
                   },
                   "conditions": [
                     {
@@ -199,12 +188,12 @@
                 }
               },
               {
-                "outputKey": "Joe Fortune",
                 "conditions": {
                   "options": {
                     "caseSensitive": true,
                     "leftValue": "",
-                    "typeValidation": "strict"
+                    "typeValidation": "strict",
+                    "version": 1
                   },
                   "conditions": [
                     {
@@ -220,12 +209,12 @@
                 }
               },
               {
-                "outputKey": "Ozoon",
                 "conditions": {
                   "options": {
                     "caseSensitive": true,
                     "leftValue": "",
-                    "typeValidation": "strict"
+                    "typeValidation": "strict",
+                    "version": 1
                   },
                   "conditions": [
                     {
@@ -241,10 +230,25 @@
                 }
               }
             ]
-          }
-        }
+          },
+          "options": {}
+        },
+        "id": "53230c1e-1fbe-45a7-a25d-d093d5e9d370",
+        "name": "Route by Server",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.2,
+        "position": [
+          672,
+          336
+        ]
       },
       {
+        "parameters": {
+          "protocol": "sftp",
+          "operation": "upload",
+          "path": "={{ $json.remotePath }}",
+          "options": {}
+        },
         "id": "697fb776-3ea7-472b-905c-7522f15debe5",
         "name": "Upload SLV CFC IGN",
         "type": "n8n-nodes-base.ftp",
@@ -253,13 +257,6 @@
           896,
           0
         ],
-        "parameters": {
-          "protocol": "sftp",
-          "operation": "upload",
-          "path": "={{ $json.remotePath }}",
-          "binaryData": true,
-          "binaryPropertyName": "data"
-        },
         "credentials": {
           "sftp": {
             "id": "X2wU53WDlhHtU7KX",
@@ -268,6 +265,9 @@
         }
       },
       {
+        "parameters": {
+          "jsCode": "const files = $('Prepare Files').all().map(i => i.json);\nconst first = files[0];\nconst rows = files.map(x =>\n  '<li><a href=\"' + x.cdnUrl + '\" target=\"_blank\">' + x.cdnUrl + '</a>' +\n  (x.fileName !== x.originalName ? ' <small>(renamed from ' + x.originalName.replace(/[<>&\"]/g, '') + ')</small>' : '') + '</li>'\n).join('');\nconst html = '<div style=\"font-family:Inter,Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;line-height:1.5\">' +\n  '<h2>' + files.length + ' file' + (files.length === 1 ? '' : 's') + ' uploaded</h2>' +\n  '<p><b>' + first.brand + '</b> · ' + first.ticket + '<br>CDN folder: <a href=\"' + first.cdnFolder + '/\" target=\"_blank\">' + first.cdnFolder + '/</a></p>' +\n  '<ul style=\"word-break:break-all\">' + rows + '</ul>' +\n  '<p><small>The CDN can take a few minutes to serve new files.</small></p></div>';\nreturn [{ json: { html } }];"
+        },
         "id": "4af8e67f-9e15-4beb-83c2-5c774c1fe32d",
         "name": "Build Summary",
         "type": "n8n-nodes-base.code",
@@ -275,14 +275,15 @@
         "position": [
           1120,
           272
-        ],
-        "parameters": {
-          "mode": "runOnceForAllItems",
-          "language": "javaScript",
-          "jsCode": "const files = $('Prepare Files').all().map(i => i.json);\nconst first = files[0];\nconst rows = files.map(x =>\n  '<li><a href=\"' + x.cdnUrl + '\" target=\"_blank\">' + x.cdnUrl + '</a>' +\n  (x.fileName !== x.originalName ? ' <small>(renamed from ' + x.originalName.replace(/[<>&\"]/g, '') + ')</small>' : '') + '</li>'\n).join('');\nconst html = '<div style=\"font-family:Inter,Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;line-height:1.5\">' +\n  '<h2>' + files.length + ' file' + (files.length === 1 ? '' : 's') + ' uploaded</h2>' +\n  '<p><b>' + first.brand + '</b> · ' + first.ticket + '<br>CDN folder: <a href=\"' + first.cdnFolder + '/\" target=\"_blank\">' + first.cdnFolder + '/</a></p>' +\n  '<ul style=\"word-break:break-all\">' + rows + '</ul>' +\n  '<p><small>The CDN can take a few minutes to serve new files.</small></p></div>';\nreturn [{ json: { html } }];"
-        }
+        ]
       },
       {
+        "parameters": {
+          "protocol": "sftp",
+          "operation": "upload",
+          "path": "={{ $json.remotePath }}",
+          "options": {}
+        },
         "id": "5c0f50d2-8658-4bf3-aaab-5c4a3c2eb9a7",
         "name": "Upload BVX",
         "type": "n8n-nodes-base.ftp",
@@ -291,13 +292,6 @@
           896,
           192
         ],
-        "parameters": {
-          "protocol": "sftp",
-          "operation": "upload",
-          "path": "={{ $json.remotePath }}",
-          "binaryData": true,
-          "binaryPropertyName": "data"
-        },
         "credentials": {
           "sftp": {
             "id": "l8j46BDn3uKF4oez",
@@ -306,6 +300,12 @@
         }
       },
       {
+        "parameters": {
+          "protocol": "sftp",
+          "operation": "upload",
+          "path": "={{ $json.remotePath }}",
+          "options": {}
+        },
         "id": "2ca63ba0-6d51-40cb-839b-54a5f568229e",
         "name": "Upload BVD",
         "type": "n8n-nodes-base.ftp",
@@ -314,13 +314,6 @@
           896,
           384
         ],
-        "parameters": {
-          "protocol": "sftp",
-          "operation": "upload",
-          "path": "={{ $json.remotePath }}",
-          "binaryData": true,
-          "binaryPropertyName": "data"
-        },
         "credentials": {
           "sftp": {
             "id": "q1WVpeQqdsHxu8Lq",
@@ -329,6 +322,12 @@
         }
       },
       {
+        "parameters": {
+          "protocol": "sftp",
+          "operation": "upload",
+          "path": "={{ $json.remotePath }}",
+          "options": {}
+        },
         "id": "11bf1808-656c-4c60-8512-fcc58b9a94ee",
         "name": "Upload JFT",
         "type": "n8n-nodes-base.ftp",
@@ -337,13 +336,6 @@
           896,
           576
         ],
-        "parameters": {
-          "protocol": "sftp",
-          "operation": "upload",
-          "path": "={{ $json.remotePath }}",
-          "binaryData": true,
-          "binaryPropertyName": "data"
-        },
         "credentials": {
           "sftp": {
             "id": "2uLFJEBcR1rOMmRu",
@@ -352,6 +344,12 @@
         }
       },
       {
+        "parameters": {
+          "protocol": "sftp",
+          "operation": "upload",
+          "path": "={{ $json.remotePath }}",
+          "options": {}
+        },
         "id": "f66beb1e-0bf8-43f2-b563-20b405562457",
         "name": "Upload Ozoon",
         "type": "n8n-nodes-base.ftp",
@@ -360,13 +358,6 @@
           896,
           768
         ],
-        "parameters": {
-          "protocol": "sftp",
-          "operation": "upload",
-          "path": "={{ $json.remotePath }}",
-          "binaryData": true,
-          "binaryPropertyName": "data"
-        },
         "credentials": {
           "sftp": {
             "id": "rdDHOAxcNyqiqtLZ",
@@ -375,6 +366,12 @@
         }
       },
       {
+        "parameters": {
+          "operation": "completion",
+          "completionTitle": "Nothing was uploaded",
+          "completionMessage": "={{ $json.message }} Go back and try again.",
+          "options": {}
+        },
         "id": "d9c67617-7023-4424-b1ad-c356b82d8d5a",
         "name": "Upload Rejected",
         "type": "n8n-nodes-base.form",
@@ -383,15 +380,14 @@
           672,
           624
         ],
-        "parameters": {
-          "operation": "completion",
-          "respondWith": "text",
-          "completionTitle": "Nothing was uploaded",
-          "completionMessage": "={{ $json.message }} Go back and try again."
-        },
         "webhookId": "98dcdc9b-68cd-45af-a656-f58f6d171c9a"
       },
       {
+        "parameters": {
+          "operation": "completion",
+          "respondWith": "showText",
+          "responseText": "={{ $json.html }}"
+        },
         "id": "127003a2-2291-4102-a97a-12cf19e6c0e5",
         "name": "Upload Complete",
         "type": "n8n-nodes-base.form",
@@ -400,11 +396,6 @@
           1344,
           272
         ],
-        "parameters": {
-          "operation": "completion",
-          "respondWith": "showText",
-          "responseText": "={{ $json.html }}"
-        },
         "webhookId": "44d505f3-40d3-4ad6-b39e-30fd06db3ff8"
       }
     ],
@@ -556,12 +547,12 @@
       }
     },
     "nodeGroups": [],
-    "authors": "Canice James (via MCP)",
-    "name": "Per-brand SFTP routing with CDN links",
-    "description": "Created with 12 nodes: Brand Asset Upload Form, Prepare Files, Valid Request?, Route by Server, Upload SLV CFC IGN and 7 more",
-    "autosaved": false
+    "authors": "Canice James",
+    "name": "Test without \"-\"",
+    "description": "",
+    "autosaved": true
   },
-  "activeVersionId": "892ddcd7-c5f0-40b0-9101-632e51665732",
+  "activeVersionId": "db07182e-ede2-4ecc-8bfa-6e180488cf9e",
   "connections": {
     "Brand Asset Upload Form": {
       "main": [
@@ -720,25 +711,15 @@
   "nodeGroups": [],
   "nodes": [
     {
-      "id": "071ee600-0207-42c9-855d-77abd3b59457",
-      "name": "Brand Asset Upload Form",
-      "type": "n8n-nodes-base.formTrigger",
-      "typeVersion": 2.6,
-      "position": [
-        0,
-        512
-      ],
       "parameters": {
-        "authentication": "none",
         "formTitle": "Brand Asset Upload",
         "formDescription": "Upload email assets to the brand CDN. Files go into a new folder named after the ticket, and you get the direct CDN links when the upload finishes. Uploading a file with the same name into the same ticket folder replaces it.",
         "formFields": {
           "values": [
             {
               "fieldLabel": "Brand",
-              "fieldName": "brand",
               "fieldType": "dropdown",
-              "requiredField": true,
+              "fieldName": "brand",
               "fieldOptions": {
                 "values": [
                   {
@@ -763,22 +744,21 @@
                     "option": "Ozoon (Bodog)"
                   }
                 ]
-              }
+              },
+              "requiredField": true
             },
             {
               "fieldLabel": "Jira ticket",
               "fieldName": "ticket",
-              "fieldType": "text",
-              "requiredField": true,
-              "placeholder": "MAP-1234"
+              "placeholder": "MAP-1234",
+              "requiredField": true
             },
             {
               "fieldLabel": "Files",
-              "fieldName": "files",
               "fieldType": "file",
-              "requiredField": true,
-              "multipleFiles": true,
-              "acceptFileTypes": ".jpg,.jpeg,.png,.gif,.webp,.svg,.html,.htm,.mp4,.webm,.css,.woff,.woff2,.ttf,.pdf"
+              "fieldName": "files",
+              "acceptFileTypes": ".jpg,.jpeg,.png,.gif,.webp,.svg,.html,.htm,.mp4,.webm,.css,.woff,.woff2,.ttf,.pdf",
+              "requiredField": true
             }
           ]
         },
@@ -789,9 +769,20 @@
           "path": "brand-asset-upload"
         }
       },
+      "id": "071ee600-0207-42c9-855d-77abd3b59457",
+      "name": "Brand Asset Upload Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        512
+      ],
       "webhookId": "0e6fa65a-c573-483c-a521-c57d1e232f79"
     },
     {
+      "parameters": {
+        "jsCode": "// Brand -> SFTP server, upload folder (ticket folder is added below) and public CDN base\nconst BRANDS = {\n  'Bovada':        { server: 'bvd',    dir: '/imagesbov/images/edm',      cdn: 'https://cdn3.imagestore.lv/imagesbov/images/edm' },\n  'BVX':           { server: 'bvx',    dir: '/assetsbvx/EDM',             cdn: 'https://cdn3.imagestore.lv/assetsbvx/EDM' },\n  'Ignition':      { server: 'lynton', dir: '/lynton/content/Ignition/edm',   cdn: 'https://www.assetfolder.eu/Ignition/edm' },\n  'Cafe Casino':   { server: 'lynton', dir: '/lynton/content/CafeCasino/edm', cdn: 'https://www.assetfolder.eu/CafeCasino/edm' },\n  'Slots.lv':      { server: 'lynton', dir: '/lynton/content/SLOTS/edm',      cdn: 'https://www.assetfolder.eu/SLOTS/edm' },\n  'Joe Fortune':   { server: 'jft',    dir: '/ca_assets/joefortune',      cdn: 'https://cdn4.imagestore.lv/joefortune' },\n  'Ozoon (Bodog)': { server: 'bdg',    dir: '/assetsbg/images/ozoon/edm', cdn: 'http://11.cdn.bit2host.eu/assetsbg/images/ozoon/edm' },\n};\n\nconst src = $input.first();\nconst f = src.json;\nconst pick = (...keys) => { for (const k of keys) if (f[k] !== undefined && f[k] !== '') return f[k]; return ''; };\n\nconst brandName = String(pick('brand', 'Brand'));\nconst brand = BRANDS[brandName];\nif (!brand) return [{ json: { valid: false, message: 'Unknown brand: ' + brandName + '.' } }];\n\nconst rawTicket = String(pick('ticket', 'Jira ticket')).trim().toUpperCase().replace(/\\s+/g, '');\nconst m = rawTicket.match(/^(MAP|GMO)-?(\\d{1,6})$/);\nif (!m) return [{ json: { valid: false, message: 'The ticket should look like MAP-1234 (you entered \"' + rawTicket + '\").' } }];\n// const ticket = m[1] + '-' + m[2];\nconst ticket = m[1] + m[2];\n\nconst folder = brand.dir + '/' + ticket;\nconst cdnFolder = brand.cdn + '/' + ticket;\nconst binaries = src.binary || {};\nconst keys = Object.keys(binaries);\nif (!keys.length) return [{ json: { valid: false, message: 'No files were attached.' } }];\n\nconst used = new Set();\nreturn keys.map((key) => {\n  const b = binaries[key];\n  const original = b.fileName || key;\n  const clean = original.replace(/\\s+/g, '-').replace(/[^A-Za-z0-9._-]/g, '').replace(/-+/g, '-') || key;\n  let name = clean, n = 1;\n  while (used.has(name.toLowerCase())) { const dot = clean.lastIndexOf('.'); name = dot > 0 ? clean.slice(0, dot) + '-' + n + clean.slice(dot) : clean + '-' + n; n++; }\n  used.add(name.toLowerCase());\n  return {\n    json: { valid: true, brand: brandName, server: brand.server, ticket, folder, cdnFolder, originalName: original, fileName: name, remotePath: folder + '/' + name, cdnUrl: cdnFolder + '/' + name },\n    binary: { data: b },\n  };\n});"
+      },
       "id": "b0953c91-7a94-4be4-86f4-e25930465d4b",
       "name": "Prepare Files",
       "type": "n8n-nodes-base.code",
@@ -799,28 +790,16 @@
       "position": [
         224,
         512
-      ],
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "language": "javaScript",
-        "jsCode": "// Brand -> SFTP server, upload folder (ticket folder is added below) and public CDN base\nconst BRANDS = {\n  'Bovada':        { server: 'bvd',    dir: '/imagesbov/images/edm',      cdn: 'https://cdn3.imagestore.lv/imagesbov/images/edm' },\n  'BVX':           { server: 'bvx',    dir: '/assetsbvx/EDM',             cdn: 'https://cdn3.imagestore.lv/assetsbvx/EDM' },\n  'Ignition':      { server: 'lynton', dir: '/lynton/content/Ignition/edm',   cdn: 'https://www.assetfolder.eu/Ignition/edm' },\n  'Cafe Casino':   { server: 'lynton', dir: '/lynton/content/CafeCasino/edm', cdn: 'https://www.assetfolder.eu/CafeCasino/edm' },\n  'Slots.lv':      { server: 'lynton', dir: '/lynton/content/SLOTS/edm',      cdn: 'https://www.assetfolder.eu/SLOTS/edm' },\n  'Joe Fortune':   { server: 'jft',    dir: '/ca_assets/joefortune',      cdn: 'https://cdn4.imagestore.lv/joefortune' },\n  'Ozoon (Bodog)': { server: 'bdg',    dir: '/assetsbg/images/ozoon/edm', cdn: 'http://11.cdn.bit2host.eu/assetsbg/images/ozoon/edm' },\n};\n\nconst src = $input.first();\nconst f = src.json;\nconst pick = (...keys) => { for (const k of keys) if (f[k] !== undefined && f[k] !== '') return f[k]; return ''; };\n\nconst brandName = String(pick('brand', 'Brand'));\nconst brand = BRANDS[brandName];\nif (!brand) return [{ json: { valid: false, message: 'Unknown brand: ' + brandName + '.' } }];\n\nconst rawTicket = String(pick('ticket', 'Jira ticket')).trim().toUpperCase().replace(/\\s+/g, '');\nconst m = rawTicket.match(/^(MAP|GMO)-?(\\d{1,6})$/);\nif (!m) return [{ json: { valid: false, message: 'The ticket should look like MAP-1234 (you entered \"' + rawTicket + '\").' } }];\nconst ticket = m[1] + '-' + m[2];\n\nconst folder = brand.dir + '/' + ticket;\nconst cdnFolder = brand.cdn + '/' + ticket;\nconst binaries = src.binary || {};\nconst keys = Object.keys(binaries);\nif (!keys.length) return [{ json: { valid: false, message: 'No files were attached.' } }];\n\nconst used = new Set();\nreturn keys.map((key) => {\n  const b = binaries[key];\n  const original = b.fileName || key;\n  const clean = original.replace(/\\s+/g, '-').replace(/[^A-Za-z0-9._-]/g, '').replace(/-+/g, '-') || key;\n  let name = clean, n = 1;\n  while (used.has(name.toLowerCase())) { const dot = clean.lastIndexOf('.'); name = dot > 0 ? clean.slice(0, dot) + '-' + n + clean.slice(dot) : clean + '-' + n; n++; }\n  used.add(name.toLowerCase());\n  return {\n    json: { valid: true, brand: brandName, server: brand.server, ticket, folder, cdnFolder, originalName: original, fileName: name, remotePath: folder + '/' + name, cdnUrl: cdnFolder + '/' + name },\n    binary: { data: b },\n  };\n});"
-      }
+      ]
     },
     {
-      "id": "30bcab83-e937-453a-9179-e1df56ebdd3b",
-      "name": "Valid Request?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        448,
-        512
-      ],
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose"
+            "typeValidation": "loose",
+            "version": 1
           },
           "conditions": [
             {
@@ -833,28 +812,29 @@
             }
           ],
           "combinator": "and"
-        }
-      }
+        },
+        "options": {}
+      },
+      "id": "30bcab83-e937-453a-9179-e1df56ebdd3b",
+      "name": "Valid Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        512
+      ]
     },
     {
-      "id": "53230c1e-1fbe-45a7-a25d-d093d5e9d370",
-      "name": "Route by Server",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        672,
-        336
-      ],
       "parameters": {
         "rules": {
           "values": [
             {
-              "outputKey": "Slots / Cafe / Ignition",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "strict"
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -870,12 +850,12 @@
               }
             },
             {
-              "outputKey": "BVX",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "strict"
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -891,12 +871,12 @@
               }
             },
             {
-              "outputKey": "Bovada",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "strict"
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -912,12 +892,12 @@
               }
             },
             {
-              "outputKey": "Joe Fortune",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "strict"
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -933,12 +913,12 @@
               }
             },
             {
-              "outputKey": "Ozoon",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "strict"
+                  "typeValidation": "strict",
+                  "version": 1
                 },
                 "conditions": [
                   {
@@ -954,10 +934,25 @@
               }
             }
           ]
-        }
-      }
+        },
+        "options": {}
+      },
+      "id": "53230c1e-1fbe-45a7-a25d-d093d5e9d370",
+      "name": "Route by Server",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        336
+      ]
     },
     {
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "upload",
+        "path": "={{ $json.remotePath }}",
+        "options": {}
+      },
       "id": "697fb776-3ea7-472b-905c-7522f15debe5",
       "name": "Upload SLV CFC IGN",
       "type": "n8n-nodes-base.ftp",
@@ -966,13 +961,6 @@
         896,
         0
       ],
-      "parameters": {
-        "protocol": "sftp",
-        "operation": "upload",
-        "path": "={{ $json.remotePath }}",
-        "binaryData": true,
-        "binaryPropertyName": "data"
-      },
       "credentials": {
         "sftp": {
           "id": "X2wU53WDlhHtU7KX",
@@ -981,6 +969,9 @@
       }
     },
     {
+      "parameters": {
+        "jsCode": "const files = $('Prepare Files').all().map(i => i.json);\nconst first = files[0];\nconst rows = files.map(x =>\n  '<li><a href=\"' + x.cdnUrl + '\" target=\"_blank\">' + x.cdnUrl + '</a>' +\n  (x.fileName !== x.originalName ? ' <small>(renamed from ' + x.originalName.replace(/[<>&\"]/g, '') + ')</small>' : '') + '</li>'\n).join('');\nconst html = '<div style=\"font-family:Inter,Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;line-height:1.5\">' +\n  '<h2>' + files.length + ' file' + (files.length === 1 ? '' : 's') + ' uploaded</h2>' +\n  '<p><b>' + first.brand + '</b> · ' + first.ticket + '<br>CDN folder: <a href=\"' + first.cdnFolder + '/\" target=\"_blank\">' + first.cdnFolder + '/</a></p>' +\n  '<ul style=\"word-break:break-all\">' + rows + '</ul>' +\n  '<p><small>The CDN can take a few minutes to serve new files.</small></p></div>';\nreturn [{ json: { html } }];"
+      },
       "id": "4af8e67f-9e15-4beb-83c2-5c774c1fe32d",
       "name": "Build Summary",
       "type": "n8n-nodes-base.code",
@@ -988,14 +979,15 @@
       "position": [
         1120,
         272
-      ],
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "language": "javaScript",
-        "jsCode": "const files = $('Prepare Files').all().map(i => i.json);\nconst first = files[0];\nconst rows = files.map(x =>\n  '<li><a href=\"' + x.cdnUrl + '\" target=\"_blank\">' + x.cdnUrl + '</a>' +\n  (x.fileName !== x.originalName ? ' <small>(renamed from ' + x.originalName.replace(/[<>&\"]/g, '') + ')</small>' : '') + '</li>'\n).join('');\nconst html = '<div style=\"font-family:Inter,Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;line-height:1.5\">' +\n  '<h2>' + files.length + ' file' + (files.length === 1 ? '' : 's') + ' uploaded</h2>' +\n  '<p><b>' + first.brand + '</b> · ' + first.ticket + '<br>CDN folder: <a href=\"' + first.cdnFolder + '/\" target=\"_blank\">' + first.cdnFolder + '/</a></p>' +\n  '<ul style=\"word-break:break-all\">' + rows + '</ul>' +\n  '<p><small>The CDN can take a few minutes to serve new files.</small></p></div>';\nreturn [{ json: { html } }];"
-      }
+      ]
     },
     {
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "upload",
+        "path": "={{ $json.remotePath }}",
+        "options": {}
+      },
       "id": "5c0f50d2-8658-4bf3-aaab-5c4a3c2eb9a7",
       "name": "Upload BVX",
       "type": "n8n-nodes-base.ftp",
@@ -1004,13 +996,6 @@
         896,
         192
       ],
-      "parameters": {
-        "protocol": "sftp",
-        "operation": "upload",
-        "path": "={{ $json.remotePath }}",
-        "binaryData": true,
-        "binaryPropertyName": "data"
-      },
       "credentials": {
         "sftp": {
           "id": "l8j46BDn3uKF4oez",
@@ -1019,6 +1004,12 @@
       }
     },
     {
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "upload",
+        "path": "={{ $json.remotePath }}",
+        "options": {}
+      },
       "id": "2ca63ba0-6d51-40cb-839b-54a5f568229e",
       "name": "Upload BVD",
       "type": "n8n-nodes-base.ftp",
@@ -1027,13 +1018,6 @@
         896,
         384
       ],
-      "parameters": {
-        "protocol": "sftp",
-        "operation": "upload",
-        "path": "={{ $json.remotePath }}",
-        "binaryData": true,
-        "binaryPropertyName": "data"
-      },
       "credentials": {
         "sftp": {
           "id": "q1WVpeQqdsHxu8Lq",
@@ -1042,6 +1026,12 @@
       }
     },
     {
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "upload",
+        "path": "={{ $json.remotePath }}",
+        "options": {}
+      },
       "id": "11bf1808-656c-4c60-8512-fcc58b9a94ee",
       "name": "Upload JFT",
       "type": "n8n-nodes-base.ftp",
@@ -1050,13 +1040,6 @@
         896,
         576
       ],
-      "parameters": {
-        "protocol": "sftp",
-        "operation": "upload",
-        "path": "={{ $json.remotePath }}",
-        "binaryData": true,
-        "binaryPropertyName": "data"
-      },
       "credentials": {
         "sftp": {
           "id": "2uLFJEBcR1rOMmRu",
@@ -1065,6 +1048,12 @@
       }
     },
     {
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "upload",
+        "path": "={{ $json.remotePath }}",
+        "options": {}
+      },
       "id": "f66beb1e-0bf8-43f2-b563-20b405562457",
       "name": "Upload Ozoon",
       "type": "n8n-nodes-base.ftp",
@@ -1073,13 +1062,6 @@
         896,
         768
       ],
-      "parameters": {
-        "protocol": "sftp",
-        "operation": "upload",
-        "path": "={{ $json.remotePath }}",
-        "binaryData": true,
-        "binaryPropertyName": "data"
-      },
       "credentials": {
         "sftp": {
           "id": "rdDHOAxcNyqiqtLZ",
@@ -1088,6 +1070,12 @@
       }
     },
     {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Nothing was uploaded",
+        "completionMessage": "={{ $json.message }} Go back and try again.",
+        "options": {}
+      },
       "id": "d9c67617-7023-4424-b1ad-c356b82d8d5a",
       "name": "Upload Rejected",
       "type": "n8n-nodes-base.form",
@@ -1096,15 +1084,14 @@
         672,
         624
       ],
-      "parameters": {
-        "operation": "completion",
-        "respondWith": "text",
-        "completionTitle": "Nothing was uploaded",
-        "completionMessage": "={{ $json.message }} Go back and try again."
-      },
       "webhookId": "98dcdc9b-68cd-45af-a656-f58f6d171c9a"
     },
     {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}"
+      },
       "id": "127003a2-2291-4102-a97a-12cf19e6c0e5",
       "name": "Upload Complete",
       "type": "n8n-nodes-base.form",
@@ -1113,21 +1100,17 @@
         1344,
         272
       ],
-      "parameters": {
-        "operation": "completion",
-        "respondWith": "showText",
-        "responseText": "={{ $json.html }}"
-      },
       "webhookId": "44d505f3-40d3-4ad6-b39e-30fd06db3ff8"
     }
   ],
-  "pinData": null,
+  "pinData": {},
   "repo_name": "runa-n8n-workflow-backups",
   "repo_owner": "Canice-James",
   "repo_path": "workflows/",
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate"
   },
   "shared": [
     {
@@ -1141,6 +1124,6 @@
   "staticData": null,
   "tags": [],
   "triggerCount": 1,
-  "updatedAt": "2026-12-11T19:38:24.487Z",
-  "versionId": "892ddcd7-c5f0-40b0-9101-632e51665732"
+  "updatedAt": "2026-12-18T16:00:02.409Z",
+  "versionId": "db07182e-ede2-4ecc-8bfa-6e180488cf9e"
 }
